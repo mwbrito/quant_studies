@@ -11,6 +11,69 @@ void main() {
   setUpAll(sqfliteFfiInit);
 
   test(
+    'migrates schema v1 without replacing data and persists market settings',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('cil-m4-');
+      final path = '${directory.path}${Platform.pathSeparator}migration.db';
+      addTearDown(() => databaseFactoryFfi.deleteDatabase(path));
+      final old = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await db.execute(
+              'CREATE TABLE candles (open_time_ms INTEGER, close REAL)',
+            );
+            await db.insert('candles', {
+              'open_time_ms': 1704067200000,
+              'close': 11,
+            });
+          },
+        ),
+      );
+      await old.close();
+
+      final migrated = LocalDatabase(factory: databaseFactoryFfi, path: path);
+      final repo = MarketDataRepository(migrated);
+      const imported = (symbol: 'BTCUSDT', origin: DataOrigin.csv);
+      const demo = (symbol: 'BTCUSDT', origin: DataOrigin.synthetic);
+      try {
+        final prefs = await repo.getMarketPreferences();
+        expect(prefs.favorites, isEmpty);
+        expect(prefs.filters.interval, CandleInterval.oneHour);
+        expect(
+          (await (await migrated.database).query('candles')).single['close'],
+          11,
+        );
+        await repo.setFavorite(demo, true);
+        await repo.setFavorite(imported, true);
+        await repo.setFavorite(imported, false);
+        await repo.saveMarketFilters((
+          interval: CandleInterval.fourHours,
+          favoritesOnly: true,
+        ));
+        await repo.savePanorama(demo);
+      } finally {
+        await migrated.close();
+      }
+
+      final reopened = LocalDatabase(factory: databaseFactoryFfi, path: path);
+      try {
+        final prefs = await MarketDataRepository(reopened)
+            .getMarketPreferences();
+        expect(prefs.favorites, {demo});
+        expect(prefs.filters, (
+          interval: CandleInterval.fourHours,
+          favoritesOnly: true,
+        ));
+        expect(prefs.panorama, demo);
+      } finally {
+        await reopened.close();
+      }
+    },
+  );
+
+  test(
     'loads demo idempotently and keeps each origin series isolated',
     () async {
       final database = LocalDatabase(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/db/local_database.dart';
 import 'data/repositories/market_data_repository.dart';
+import 'domain/models/market_preferences.dart';
 import 'features/analysis/local_asset_list.dart';
 import 'features/local_data/data_screen.dart';
 
@@ -70,6 +71,7 @@ class _MainNavigationState extends State<MainNavigation> {
           key: ValueKey(_selectedIndex),
           title: _sections[_selectedIndex].label,
           store: widget.repository,
+          isMarket: _selectedIndex == 1,
           preferences: _analysisPreferences,
           openData: () => setState(() => _selectedIndex = 3),
         ),

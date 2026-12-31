@@ -4,6 +4,7 @@ import '../../data/db/local_database.dart';
 import '../../data/demo/demo_data_generator.dart';
 import '../../data/import/csv_candle_parser.dart';
 import '../../domain/models/market_data.dart';
+import '../../domain/models/market_preferences.dart';
 
 class ImportPreview {
   const ImportPreview({
@@ -44,6 +45,14 @@ class ImportCommitResult {
 }
 
 abstract interface class MarketDataStore {
+  Future<MarketPreferences> getMarketPreferences();
+
+  Future<void> setFavorite(AssetGroup asset, bool favorite);
+
+  Future<void> saveMarketFilters(MarketFilters filters);
+
+  Future<void> savePanorama(AssetGroup asset);
+
   Future<StorageSummary> getStorageSummary();
 
   Future<List<SeriesSummary>> getSeriesSummaries();
@@ -70,6 +79,71 @@ class MarketDataRepository implements MarketDataStore {
   const MarketDataRepository(this.localDatabase);
 
   final LocalDatabase localDatabase;
+
+  @override
+  Future<MarketPreferences> getMarketPreferences() async {
+    final db = await localDatabase.database;
+    final rows = await db.query('favorites');
+    final settings = (await db.query('market_preferences')).single;
+    final symbol = settings['panorama_symbol'] as String?;
+    return MarketPreferences(
+      favorites: {
+        for (final row in rows)
+          (
+            symbol: row['symbol']! as String,
+            origin: DataOrigin.values.byName(row['origin']! as String),
+          ),
+      },
+      filters: (
+        interval: CandleInterval.fromLabel(settings['interval']! as String)!,
+        favoritesOnly: settings['favorites_only'] == 1,
+      ),
+      panorama: symbol == null
+          ? null
+          : (
+              symbol: symbol,
+              origin: DataOrigin.values.byName(
+                settings['panorama_origin']! as String,
+              ),
+            ),
+    );
+  }
+
+  @override
+  Future<void> setFavorite(AssetGroup asset, bool favorite) async {
+    final db = await localDatabase.database;
+    final symbol = asset.symbol.trim().toUpperCase();
+    if (favorite) {
+      await db.insert('favorites', {
+        'symbol': symbol,
+        'origin': asset.origin.name,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    } else {
+      await db.delete(
+        'favorites',
+        where: 'symbol = ? AND origin = ?',
+        whereArgs: [symbol, asset.origin.name],
+      );
+    }
+  }
+
+  @override
+  Future<void> saveMarketFilters(MarketFilters filters) async {
+    final db = await localDatabase.database;
+    await db.update('market_preferences', {
+      'interval': filters.interval.label,
+      'favorites_only': filters.favoritesOnly ? 1 : 0,
+    }, where: 'id = 1');
+  }
+
+  @override
+  Future<void> savePanorama(AssetGroup asset) async {
+    final db = await localDatabase.database;
+    await db.update('market_preferences', {
+      'panorama_symbol': asset.symbol,
+      'panorama_origin': asset.origin.name,
+    }, where: 'id = 1');
+  }
 
   @override
   Future<StorageSummary> getStorageSummary() async {

@@ -18,6 +18,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **M3 implementado.** A análise mostra candles e volume de uma série local, com troca de intervalo, sobreposições e painéis de indicadores. O gráfico mantém as lacunas na escala UTC e permite navegar, aproximar e inspecionar candles. A validação em dispositivo Android está pendente por falta do SDK.
 
+**M4 implementado.** Início mostra o panorama técnico e os favoritos. Mercado oferece busca, filtros, variação de 24h e contagens de tendência da lista filtrada. A análise mostra o diagnóstico em quatro eixos. Favoritos e preferências ficam no SQLite. A validação em Android continua pendente.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

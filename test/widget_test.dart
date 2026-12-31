@@ -2,6 +2,7 @@ import 'package:crypto_indicator_lab/data/demo/demo_data_generator.dart';
 import 'package:crypto_indicator_lab/data/import/csv_candle_parser.dart';
 import 'package:crypto_indicator_lab/data/repositories/market_data_repository.dart';
 import 'package:crypto_indicator_lab/domain/models/market_data.dart';
+import 'package:crypto_indicator_lab/domain/models/market_preferences.dart';
 import 'package:crypto_indicator_lab/features/analysis/analysis_chart_painter.dart';
 import 'package:crypto_indicator_lab/features/analysis/analysis_data.dart';
 import 'package:crypto_indicator_lab/main.dart';
@@ -103,14 +104,14 @@ void main() {
       AnalysisChartPainter painter() =>
           tester.widget<CustomPaint>(chart).painter! as AnalysisChartPainter;
 
-      expect(store.candleRequests, [2]);
+      expect(painter().data.series.id, 2);
       expect(painter().data.candles, hasLength(500));
       expect(painter().data.points.last.ema20, isNotNull);
       expect(find.textContaining('Demonstração sintética'), findsWidgets);
 
       await tester.tap(find.text('4h'));
       await tester.pumpAndSettle();
-      expect(store.candleRequests, [2, 3]);
+      expect(store.candleRequests.last, 3);
       expect(painter().data.series.key.interval, CandleInterval.fourHours);
 
       await tester.tap(find.text('Bollinger'));
@@ -167,7 +168,39 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('BTCUSDT'));
       await tester.pumpAndSettle();
-      expect(store.candleRequests, [2, 3, 3]);
+      expect(painter().data.series.key.interval, CandleInterval.oneHour);
+    },
+  );
+
+  testWidgets(
+    'Market search and favorite filter share the visible trend counts',
+    (tester) async {
+      final store = _FakeMarketDataStore();
+      await store.loadDemoData();
+      await tester.pumpWidget(CryptoIndicatorLabApp(repository: store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mercado'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'btcusdt');
+      await tester.pumpAndSettle();
+      expect(find.text('ETHUSDT'), findsNothing);
+      expect(find.text('BTCUSDT'), findsOneWidget);
+      await tester.tap(find.byTooltip('Adicionar aos favoritos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favoritos'));
+      await tester.pumpAndSettle();
+      expect(find.text('BTCUSDT'), findsOneWidget);
+      expect(store.settings.filters.favoritesOnly, isTrue);
+      expect(store.settings.favorites.single.symbol, 'BTCUSDT');
+      await tester.tap(find.byTooltip('Remover dos favoritos'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nenhum ativo com os filtros selecionados.'),
+        findsOneWidget,
+      );
+      expect(find.text('Alta 0'), findsOneWidget);
+      expect(find.text('Lateral 0'), findsOneWidget);
+      expect(find.text('Baixa 0'), findsOneWidget);
     },
   );
 }
@@ -176,6 +209,43 @@ class _FakeMarketDataStore implements MarketDataStore {
   bool _demoLoaded = false;
   final candleRequests = <int>[];
   List<Candle>? analysisOverride;
+  MarketPreferences settings = const MarketPreferences();
+
+  @override
+  Future<MarketPreferences> getMarketPreferences() async => settings;
+
+  @override
+  Future<void> setFavorite(AssetGroup asset, bool favorite) async {
+    final list = {...settings.favorites};
+    if (favorite) {
+      list.add(asset);
+    } else {
+      list.remove(asset);
+    }
+    settings = MarketPreferences(
+      favorites: list,
+      filters: settings.filters,
+      panorama: settings.panorama,
+    );
+  }
+
+  @override
+  Future<void> saveMarketFilters(MarketFilters filters) async {
+    settings = MarketPreferences(
+      favorites: settings.favorites,
+      filters: filters,
+      panorama: settings.panorama,
+    );
+  }
+
+  @override
+  Future<void> savePanorama(AssetGroup asset) async {
+    settings = MarketPreferences(
+      favorites: settings.favorites,
+      filters: settings.filters,
+      panorama: asset,
+    );
+  }
 
   late final List<GeneratedSeries> _generated = const DemoDataGenerator()
       .generateAll();

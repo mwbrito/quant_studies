@@ -4,6 +4,7 @@ import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
 import 'analysis_chart.dart';
 import 'analysis_data.dart';
+import 'diagnosis_card.dart';
 
 class AssetAnalysisScreen extends StatefulWidget {
   const AssetAnalysisScreen({
@@ -11,6 +12,10 @@ class AssetAnalysisScreen extends StatefulWidget {
     required this.series,
     required this.initial,
     required this.onSeriesChanged,
+    required this.favorite,
+    required this.onToggleFavorite,
+    this.unavailableInterval,
+    this.initialData,
     super.key,
   });
 
@@ -18,6 +23,10 @@ class AssetAnalysisScreen extends StatefulWidget {
   final List<MarketSeries> series;
   final MarketSeries initial;
   final ValueChanged<MarketSeries> onSeriesChanged;
+  final bool favorite;
+  final Future<void> Function(bool) onToggleFavorite;
+  final CandleInterval? unavailableInterval;
+  final AnalysisData? initialData;
 
   @override
   State<AssetAnalysisScreen> createState() => _AssetAnalysisScreenState();
@@ -25,11 +34,33 @@ class AssetAnalysisScreen extends StatefulWidget {
 
 class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
   late MarketSeries _series = widget.initial;
-  late Future<AnalysisData> _load = AnalysisData.load(widget.store, _series);
+  late Future<AnalysisData> _load = widget.initialData == null
+      ? AnalysisData.load(widget.store, _series)
+      : Future.value(widget.initialData!);
+  late bool _favorite = widget.favorite;
+  late CandleInterval? _unavailable = widget.unavailableInterval;
+  bool _savingFavorite = false;
+
+  Future<void> _toggleFavorite() async {
+    setState(() => _savingFavorite = true);
+    try {
+      await widget.onToggleFavorite(!_favorite);
+      if (mounted) setState(() => _favorite = !_favorite);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível salvar o favorito.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingFavorite = false);
+    }
+  }
 
   void _select(MarketSeries series) {
     setState(() {
       _series = series;
+      _unavailable = null;
       _load = AnalysisData.load(widget.store, series);
     });
     widget.onSeriesChanged(series);
@@ -53,7 +84,18 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
       (series) => series.key.interval == interval,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(_series.key.symbol)),
+      appBar: AppBar(
+        title: Text(_series.key.symbol),
+        actions: [
+          IconButton(
+            tooltip: _favorite
+                ? 'Remover dos favoritos'
+                : 'Adicionar aos favoritos',
+            onPressed: _savingFavorite ? null : _toggleFavorite,
+            icon: Icon(_favorite ? Icons.star : Icons.star_border),
+          ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: ListView(
@@ -65,6 +107,10 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
                   : 'Spot · Dados importados',
             ),
             const SizedBox(height: 8),
+            if (_unavailable case final requested?)
+              Text(
+                'Sem dados em ${requested.label}. Escolha um intervalo disponível.',
+              ),
             Wrap(
               spacing: 8,
               children: [
@@ -152,6 +198,11 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
                     ),
                     const SizedBox(height: 12),
                     AnalysisChart(key: ObjectKey(data), data: data),
+                    Text(
+                      'Panorama técnico',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    DiagnosisCard(data: data),
                   ],
                 );
               },
