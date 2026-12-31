@@ -53,7 +53,7 @@ ADX = RMA(DX,n) iniciado com média dos primeiros n DX válidos (primeiro índic
 ## 7. VWAP — referência de preço
 
 Para cada sessão diária UTC (00:00–23:59:59.999), VWAP(t)=soma(Q)/soma(V) dos candles fechados da sessão até t quando Q real está disponível (média de preço por unidade base).
-Se Q ausente em qualquer candle da sessão, usar aproximação consistente para a sessão inteira: soma(((H+L+C)/3)*V)/soma(V), rotular "VWAP aprox.".
+Se Q faltar em um candle já observado na sessão, usar a aproximação soma(((H+L+C)/3)*V)/soma(V) com todos os candles desde a abertura e rotular "VWAP aprox.". O primeiro Q ausente muda o método a partir daquele candle. Os resultados anteriores preservam o método disponível no momento do cálculo.
 Em denominador zero = indisponível. Não misturar aproximação exata/parcial silenciosamente. Se sessão incompleta (início ausente ou gap intrassessão), VWAP = indisponível até sessão íntegra; sem preencher dados faltantes.
 MVP: usar VWAP diário UTC nos intervalos intraday. Para 1D, VWAP intraday não fornece comparação útil; mostrar N/A e explicar. Acima/abaixo do benchmark não é sinal de entrada.
 

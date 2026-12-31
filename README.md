@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** M1 implementado: armazenamento SQLite local, importação CSV com prévia e demonstração sintética na aba Dados. O app ainda não foi compilado/validado em Android porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
+**Estado:** M2 implementado. O motor em Dart calcula as oito famílias de indicadores sobre candles fechados. A aba Dados oferece SQLite local, importação CSV com prévia e demonstração sintética. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
