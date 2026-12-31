@@ -1,0 +1,35 @@
+# Roadmap com entregas incrementais
+
+Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar e ser verificada antes de avançar. O proprietário aprova mudança de escopo.
+
+| Módulo | Entrega concreta | Critério de saída |
+|---|---|---|
+| M0 — Ambiente e skeleton | Projeto Android Flutter, tema e navegação base de 4 abas | doctor verificado, app abre no celular/emulador disponível, build debug ou bloqueio documentado, análise e testes básicos |
+| M1 — Data | SQLite, modelos, demo determinística, importação CSV e tela Dados | importar, reiniciar, repetir import e testar erros; demo funciona offline |
+| M2 — Indicator Engine | SMA/EMA, RSI, MACD, Bollinger, ATR, ADX, VWAP e Keltner | testes independentes, alinhamento, warm-up, sem lookahead e exceções cobertas |
+| M3 — Asset Analysis | gráfico candles/volume, timeframes, overlays, painel indicador | gráfico usa dados do repo, zoom/pan, tooltip, troca de intervalo e indicadores válidos |
+| M4 — Market Analytics | diagnóstico em quatro eixos, Início, Mercado e favoritos | outputs explicáveis e coerentes, IDs/filtros persistentes, variação de 24h correta |
+| M5 — Indicator Guide | catálogo e template de detalhe didático | 8 famílias com fórmula, interpretação e avisos consistentes |
+| M6 — Integração e APK | revisão das 5 telas, acessibilidade, teste offline real, build | APK instalado/validado pelo usuário ou limitação explícita, sem dados reais embutidos |
+
+## M0 detalhado
+
+1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.
+2. Criar skeleton na raiz sem sobrescrever documentos. Inicializar git se necessário. Comando proposto: `flutter create --platforms=android --project-name crypto_indicator_lab .` (conferir suporte e colisões antes de executar). Definir identificador do app provisório e documentar; confirmar definitivo antes de release.
+3. Aplicar tema escuro Material 3 e bottom navigation com placeholders claros. Referências apenas de design.
+4. Validar formatação, análise, testes básicos e build de debug, se toolchain pronta. Se aparelho fisicamente conectado, testar com autorização. Não afirmar teste não executado.
+5. Atualizar README com comandos reais e ROADMAP com status. Parar após M0.
+
+## Pós-MVP — não implementar agora
+
+- V2: replay candle a candle, backtesting com regras configuradas, custos/slippage e avaliação out-of-sample.
+- V3: scanner avançado sobre dados autorizados, construtor de estratégias, possível fonte de dados conectada se licenciada.
+- Eventual distribuição Play Store ou modelo comercial só após avaliação de dados, assinatura, privacidade e requisitos atuais.
+
+## Checklist de release privado
+
+- Build, testes e integridade de dados; demo explícita; import local.
+- APK não contém arquivo Binance, nem dados de terceiro, nem indicadores pré-calculados sobre eles.
+- Teste em modo avião: importar, consultar, favoritar, reiniciar, apagar série.
+- Sem transação financeira, login ou trackers.
+- Assinatura release própria e chave privada guardada fora do repositório antes de instalar atualizações distribuídas a amigos.
