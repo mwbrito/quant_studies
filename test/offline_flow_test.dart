@@ -110,7 +110,11 @@ void main() {
       await tester.tap(find.text('Dados'));
       await tester.pumpAndSettle();
       final remove = find.byTooltip('Excluir série M6TESTE 1h');
-      await tester.ensureVisible(remove);
+      await tester.scrollUntilVisible(
+        remove,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(remove);
       await tester.pumpAndSettle();

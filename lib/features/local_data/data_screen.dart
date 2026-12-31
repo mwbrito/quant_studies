@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/import/csv_candle_parser.dart';
 import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
+import 'download_screen.dart';
 
 typedef PickedCsv = ({String name, Future<List<int>> Function() readBytes});
 
@@ -399,6 +400,23 @@ class _DataScreenState extends State<DataScreen> {
                         ),
                       ),
                     const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DownloadScreen(
+                                    repository: widget.repository,
+                                  ),
+                                ),
+                              );
+                              if (mounted) await _reload();
+                            },
+                      icon: const Icon(Icons.download),
+                      label: const Text('Baixar histórico'),
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _pickCsv,
                       icon: const Icon(Icons.file_open_outlined),

@@ -25,7 +25,7 @@ class CryptoIndicatorLabApp extends StatelessWidget {
     const accent = Color(0xFF36D8B6);
 
     return MaterialApp(
-      title: 'Crypto Indicator Lab',
+      title: 'Crypto Lab',
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -69,7 +69,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Crypto Indicator Lab')),
+      appBar: AppBar(title: const Text('Crypto Lab')),
       body: switch (_selectedIndex) {
         0 || 1 => LocalAssetList(
           key: ValueKey(_selectedIndex),

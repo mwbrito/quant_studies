@@ -64,7 +64,28 @@ class CsvCandleParser {
     late final List<String> header;
     late final int dataStart;
     late final String sourceFormat;
-    if (canonicalHeader) {
+    if (canonicalHeader && first.length == 12) {
+      header = const [
+        'open_time',
+        'open',
+        'high',
+        'low',
+        'close',
+        'volume',
+        'close_time',
+        'quote_volume',
+        'trades',
+        'taker_base',
+        'taker_quote',
+        'ignore',
+      ];
+      if (first[1].trim().toLowerCase() != 'open' ||
+          first[6].trim().toLowerCase() != 'close_time') {
+        throw const FormatException('Cabeçalho Spot não reconhecido.');
+      }
+      dataStart = 1;
+      sourceFormat = 'Klines Spot (12 colunas)';
+    } else if (canonicalHeader) {
       header = first.map((field) => field.trim().toLowerCase()).toList();
       final names = header.toSet();
       if (!names.containsAll(_canonicalFields) ||
@@ -119,7 +140,7 @@ class CsvCandleParser {
       final lineNumber = lineIndex + 1;
       try {
         final fields = _readRow(lines[lineIndex], lineNumber);
-        final expectedColumns = canonicalHeader ? header.length : 12;
+        final expectedColumns = header.length;
         if (fields.length != expectedColumns) {
           throw const FormatException('Quantidade de colunas incorreta.');
         }

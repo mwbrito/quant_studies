@@ -68,6 +68,28 @@ Após configurar o Android SDK, o APK de teste pode ser gerado por `flutter buil
 
 ## Dados e licença
 
+O botão **Dados → Baixar histórico** obtém arquivos diários Spot diretamente de
+Binance Vision para BTCUSDT, ETHUSDT ou SOLUSDT, nos intervalos 15m, 1h, 4h e
+1D. O usuário escolhe 30, 90 ou 365 dias completos UTC, com 90 como padrão.
+Os arquivos são processados em memória e os candles válidos são gravados no
+SQLite em uma transação. A origem é identificada como Binance Vision Spot.
+Dias indisponíveis, duplicatas e conflitos são informados ao final. O download
+usa a biblioteca `archive` 4.8.3 (MIT).
+
+Os dados e derivados estão sujeitos aos termos da Binance Vision, versão 1.1
+de 21/12/2026, incluindo CC BY-NC-SA 4.0 e as restrições e permissões adicionais
+dos termos. O download destina-se ao uso autorizado pelo usuário. Antes de
+distribuição ou exploração comercial, revisar os termos com a Binance.
+
+Uma medição exploratória no computador, com 35.040 candles sintéticos e Python
+local, produziu SQLite de 1.708.032 bytes e Parquet/Zstandard de 630.419 bytes.
+A mediana para ler os últimos 500 candles foi 0,42 ms no SQLite e 1,79 ms no
+Parquet. A leitura integral convertida em linhas levou 31,27 ms e 15,80 ms,
+respectivamente. Acrescentar 96 candles levou 2,30 ms no SQLite e 20,70 ms
+para regravar o Parquet. São medições pontuais em cache quente. O ensaio não
+mede consumo de memória nem desempenho Android. O SQLite permanece como
+armazenamento do aplicativo.
+
 Usar a Binance Vision apenas dentro dos usos autorizados. O APK compartilhado não deve trazer bases reais, dados derivados específicos ou sinais pré-calculados da Binance; os amigos importam fontes para as quais têm autorização. Não pressupor que gratuidade permite redistribuição. A versão inicial não consulta APIs da Binance nem contém dados reais. Ver termos: https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md e https://data.binance.vision/faq.pdf (consultados na definição do projeto, versão datada de 21/12/2026). Confirmar novamente antes de distribuição comercial ou inclusão de dados de terceiros.
 
 ## Decisões
@@ -107,4 +129,4 @@ flutter install --debug -d <id-do-dispositivo>
 
 Com o APK instalado, copie [m6_sintetico.csv](test/fixtures/m6_sintetico.csv) para o celular e ative o modo avião. Em **Dados**, use o símbolo `M6TESTE` e o intervalo **1h**. A prévia deve mostrar três candles aceitos. Confirme e repita a seleção para verificar que os três aparecem como duplicados. Em **Mercado**, abra o ativo, confira a variação de **+18,18%** em 24h e marque a estrela. Inspecione um candle com os botões anterior e seguinte, abra o guia e reinicie o app para verificar a persistência. Por fim, em **Dados**, cancele uma exclusão e depois confirme. A série deve sumir somente após a confirmação.
 
-O teste de integração no Windows cobre prévia, confirmação, repetição do CSV, favoritos, reabertura do SQLite e exclusão. O teste de interface percorre as cinco telas com texto a 200%. No emulador, o APK foi instalado e testado com modo avião ligado e Wi-Fi desligado. A seleção nativa de CSV, a consulta em Mercado e Análise e a persistência após reiniciar foram confirmadas. A validação no celular físico e com TalkBack fica pendente.
+O teste de integração no Windows cobre prévia, confirmação, repetição do CSV, favoritos, reabertura do SQLite e exclusão. O teste de interface percorre as cinco telas com texto a 200%. No emulador, o APK foi instalado e testado com modo avião ligado e Wi-Fi desligado. Foram confirmados a seleção nativa de CSV, a consulta em Mercado e Análise, a persistência do favorito após reiniciar, a exclusão da série importada e o carregamento da demonstração e do guia. A validação no celular físico e com TalkBack fica pendente.

@@ -118,7 +118,7 @@ void main() {
       CryptoIndicatorLabApp(repository: _FakeMarketDataStore()),
     );
 
-    expect(find.text('Crypto Indicator Lab'), findsOneWidget);
+    expect(find.text('Crypto Lab'), findsOneWidget);
     expect(find.text('Início'), findsNWidgets(2));
     expect(find.text('Mercado'), findsOneWidget);
     expect(find.text('Indicadores'), findsOneWidget);
