@@ -2,10 +2,48 @@ import 'package:crypto_indicator_lab/data/demo/demo_data_generator.dart';
 import 'package:crypto_indicator_lab/data/import/csv_candle_parser.dart';
 import 'package:crypto_indicator_lab/data/repositories/market_data_repository.dart';
 import 'package:crypto_indicator_lab/domain/models/market_data.dart';
+import 'package:crypto_indicator_lab/features/analysis/analysis_chart_painter.dart';
+import 'package:crypto_indicator_lab/features/analysis/analysis_data.dart';
 import 'package:crypto_indicator_lab/main.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test(
+    'analysis uses only closed candles and keeps gaps in UTC slots',
+    () async {
+      final start = DateTime.utc(2024).millisecondsSinceEpoch;
+      const step = Duration.millisecondsPerHour;
+      final store = _FakeMarketDataStore();
+      await store.loadDemoData();
+      final series = (await store.getSeriesSummaries())[1].series;
+      store.analysisOverride = [
+        for (final slot in [0, 2, 3])
+          Candle(
+            openTimeMs: start + slot * step,
+            open: 10,
+            close: 11,
+            low: 9,
+            high: 12,
+            volumeBase: 1,
+          ),
+      ];
+      final data = await AnalysisData.load(
+        store,
+        series,
+        cutoffUtc: DateTime.utc(2024, 1, 1, 3, 30),
+      );
+      expect(data.candles, hasLength(2));
+      expect(data.slot(1), 2);
+      expect(data.lowerBound(1), 1);
+      expect(
+        data.points.map((point) => point.openTimeMs),
+        data.candles.map((candle) => candle.openTimeMs),
+      );
+      expect(data.points.last.vwap, isNull);
+    },
+  );
+
   testWidgets('shows the four tabs and switches between placeholder sections', (
     tester,
   ) async {
@@ -46,10 +84,98 @@ void main() {
     expect(find.text('12 séries'), findsOneWidget);
     expect(find.text('6000 candles'), findsOneWidget);
   });
+
+  testWidgets(
+    'opens real series data and switches interval, overlays and panels',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 850);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = _FakeMarketDataStore();
+      await store.loadDemoData();
+      await tester.pumpWidget(CryptoIndicatorLabApp(repository: store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BTCUSDT'));
+      await tester.pumpAndSettle();
+
+      final chart = find.byKey(const ValueKey('analysis-chart'));
+      AnalysisChartPainter painter() =>
+          tester.widget<CustomPaint>(chart).painter! as AnalysisChartPainter;
+
+      expect(store.candleRequests, [2]);
+      expect(painter().data.candles, hasLength(500));
+      expect(painter().data.points.last.ema20, isNotNull);
+      expect(find.textContaining('Demonstração sintética'), findsWidgets);
+
+      await tester.tap(find.text('4h'));
+      await tester.pumpAndSettle();
+      expect(store.candleRequests, [2, 3]);
+      expect(painter().data.series.key.interval, CandleInterval.fourHours);
+
+      await tester.tap(find.text('Bollinger'));
+      await tester.tap(find.text('MACD'));
+      await tester.pumpAndSettle();
+      expect(painter().overlay.label, 'Bollinger');
+      expect(painter().panel.label, 'MACD');
+
+      final section = tester.getTopLeft(chart);
+      await tester.tapAt(section + const Offset(55, 50));
+      await tester.pumpAndSettle();
+      expect(painter().selected, isNotNull);
+      final beforeZoom = painter().count;
+      final zoom = find.byTooltip('Ampliar zoom');
+      await tester.ensureVisible(zoom);
+      await tester.pumpAndSettle();
+      await tester.tap(zoom);
+      await tester.pumpAndSettle();
+      expect(painter().count, lessThan(beforeZoom));
+      final beforePan = painter().start;
+      await tester.tap(find.byTooltip('Período anterior'));
+      await tester.pumpAndSettle();
+      expect(painter().start, lessThan(beforePan));
+
+      await tester.ensureVisible(chart);
+      await tester.pumpAndSettle();
+      final plot = tester.getTopLeft(chart);
+      final beforeDrag = painter().start;
+      final drag = await tester.startGesture(plot + const Offset(60, 80));
+      await drag.moveBy(const Offset(28, 0));
+      await drag.moveBy(const Offset(30, 0));
+      await drag.moveBy(const Offset(50, 0));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(painter().start, lessThan(beforeDrag));
+
+      final beforePinch = painter().count;
+      final left = await tester.startGesture(plot + const Offset(125, 90));
+      final right = await tester.startGesture(plot + const Offset(165, 90));
+      await left.moveBy(const Offset(-24, 0));
+      await right.moveBy(const Offset(24, 0));
+      await left.moveBy(const Offset(-35, 0));
+      await right.moveBy(const Offset(35, 0));
+      await left.moveBy(const Offset(-20, 0));
+      await right.moveBy(const Offset(20, 0));
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      expect(painter().count, lessThan(beforePinch));
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mercado'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BTCUSDT'));
+      await tester.pumpAndSettle();
+      expect(store.candleRequests, [2, 3, 3]);
+    },
+  );
 }
 
 class _FakeMarketDataStore implements MarketDataStore {
   bool _demoLoaded = false;
+  final candleRequests = <int>[];
+  List<Candle>? analysisOverride;
 
   late final List<GeneratedSeries> _generated = const DemoDataGenerator()
       .generateAll();
@@ -81,7 +207,10 @@ class _FakeMarketDataStore implements MarketDataStore {
       : const [];
 
   @override
-  Future<List<Candle>> getCandles(int seriesId) async => const [];
+  Future<List<Candle>> getCandles(int seriesId) async {
+    candleRequests.add(seriesId);
+    return analysisOverride ?? _generated[seriesId - 1].candles;
+  }
 
   @override
   Future<List<ImportRun>> getImportRuns(int seriesId) async => const [];

@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** M2 implementado. O motor em Dart calcula as oito famílias de indicadores sobre candles fechados. A aba Dados oferece SQLite local, importação CSV com prévia e demonstração sintética. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
+**Estado:** M3 implementado. Início e Mercado dão acesso à análise de ativos com histórico local. A aba Dados oferece SQLite local, importação CSV com prévia e demonstração sintética. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
@@ -77,3 +77,9 @@ As fórmulas e os comportamentos técnicos propostos nos documentos devem ser us
 Dependências do projeto: `material_ui` (resolvido para 1.14.0), API Material 3, BSD-3-Clause dos Flutter Authors; `sqflite` 2.4.8 e `sqflite_common_ffi` 2.4.8 (testes desktop), BSD 2-Clause; `file_picker` 13.6.3, MIT. `flutter_lints` 6.0.0 é dependência de desenvolvimento BSD-3-Clause. `cupertino_icons` 1.0.9, herdada do scaffold, é MIT e não é usada na UI. Não há dependências de serviço de dados ou gráficos.
 
 Defaults do M1: demonstração com 500 candles em cada combinação dos 3 símbolos e 4 timeframes iniciais, gerados localmente e sem dados de terceiros. O CSV sempre pede símbolo e timeframe; a identidade da fonte usa o nome de arquivo normalizado em minúsculas. Timestamps aceitos são ISO 8601 com timezone explícito, Unix em milissegundos (13 dígitos) ou microssegundos (16 dígitos). Candles ainda abertos são rejeitados; conflitos na mesma chave permanecem intactos.
+
+## Validar a análise no celular
+
+Com o ambiente Android configurado, rode `flutter run`. Abra **Dados**, carregue a demonstração sintética e selecione **Mercado → BTCUSDT**. Troque de intervalo, experimente uma sobreposição e um painel, aproxime com dois dedos, arraste para consultar um período anterior e toque em um candle para inspecionar OHLCV e os indicadores.
+
+O M3 usa `CustomPainter` do Flutter para traçar candles, volume e indicadores em uma escala compartilhada de tempo UTC. O gráfico abre com até 48 intervalos visíveis, com EMA 20, SMA 50 e painel RSI. A análise mantém a última série escolhida por ativo e origem enquanto o app estiver aberto. O diagnóstico e os favoritos estão previstos no M4.

@@ -14,7 +14,9 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 | M5 — Indicator Guide | catálogo e template de detalhe didático | 8 famílias com fórmula, interpretação e avisos consistentes |
 | M6 — Integração e APK | revisão das 5 telas, acessibilidade, teste offline real, build | APK instalado/validado pelo usuário ou limitação explícita, sem dados reais embutidos |
 
-**M2 implementado.** O motor Dart cobre as oito famílias e entrega resultados alinhados à série com reinício após lacunas. A referência independente em `tools/indicator_reference.py` gera os valores comparados com tolerância absoluta de `1e-8`. A integração visual pertence ao M3. O build Android continua pendente por falta do SDK.
+**M2 implementado.** O motor Dart cobre as oito famílias e entrega resultados alinhados à série com reinício após lacunas. A referência independente em `tools/indicator_reference.py` gera os valores comparados com tolerância absoluta de `1e-8`.
+
+**M3 implementado.** A análise mostra candles e volume de uma série local, com troca de intervalo, sobreposições e painéis de indicadores. O gráfico mantém as lacunas na escala UTC e permite navegar, aproximar e inspecionar candles. A validação em dispositivo Android está pendente por falta do SDK.
 
 ## M0 detalhado
 

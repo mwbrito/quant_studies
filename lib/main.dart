@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/db/local_database.dart';
 import 'data/repositories/market_data_repository.dart';
+import 'features/analysis/local_asset_list.dart';
 import 'features/local_data/data_screen.dart';
 
 Future<void> main() async {
@@ -51,6 +52,7 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
+  final _analysisPreferences = <AssetGroup, int>{};
 
   static const _sections = <_AppSection>[
     _AppSection('Início', Icons.home_outlined, Icons.home),
@@ -63,9 +65,17 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Crypto Indicator Lab')),
-      body: _selectedIndex == 3
-          ? DataScreen(repository: widget.repository)
-          : _PlaceholderPage(section: _sections[_selectedIndex]),
+      body: switch (_selectedIndex) {
+        0 || 1 => LocalAssetList(
+          key: ValueKey(_selectedIndex),
+          title: _sections[_selectedIndex].label,
+          store: widget.repository,
+          preferences: _analysisPreferences,
+          openData: () => setState(() => _selectedIndex = 3),
+        ),
+        3 => DataScreen(repository: widget.repository),
+        _ => _PlaceholderPage(section: _sections[_selectedIndex]),
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
