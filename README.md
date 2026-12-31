@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** especificação inicial para implementação; ainda não contém um app executável.
+**Estado:** M0 implementado: skeleton Flutter Android, tema escuro Material 3 e navegação base de quatro abas. As telas permanecem como placeholders. A validação de build Android está bloqueada porque o Android SDK não foi encontrado neste ambiente.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
@@ -29,28 +29,32 @@ Aplicativo Android de análise técnica de criptoativos, para uso pessoal e test
 
 ## Começar no Windows
 
-1. Extraia este ZIP em `C:\Dev` de modo que a raiz fique em `C:\Dev\crypto_indicator_lab`, com AGENTS.md e os demais arquivos diretamente nela.
-2. Instale Flutter SDK (stable), Android Studio e Android SDK, Git e a extensão Flutter de VS Code.
-3. Abra PowerShell, no diretório do projeto, e confira:
+1. Abra PowerShell na raiz do checkout, atualmente `C:\Dev\quant_studies`.
+2. Instale Android Studio e os componentes Android SDK pelo SDK Manager. Este checkout usa Flutter stable; Git e a extensão Flutter do VS Code são opcionais.
+3. Confira o ambiente:
 
 ```powershell
-cd C:\Dev\crypto_indicator_lab
+cd C:\Dev\quant_studies
 git --version
 flutter --version
 flutter doctor -v
 flutter devices
 ```
 
-Se solicitado, execute `flutter doctor --android-licenses`, revise e aceite as licenças. Não é necessário corrigir alertas para plataformas que não serão usadas. Preferir celular físico com depuração USB, especialmente em máquina com 16 GB RAM.
+Se o SDK estiver em uma localização personalizada, configure `flutter config --android-sdk <caminho-do-sdk>`. Depois execute `flutter doctor --android-licenses`, revise e aceite as licenças e rode `flutter doctor -v` e `flutter devices` novamente. Conecte um celular Android com depuração USB ou inicie um emulador para validar no dispositivo.
+
+O scaffold Android gerado usa Gradle 9.5.0 e requer Java 17 ou posterior (abaixo de 26). Este ambiente encontrou Java 11.0.24; depois de instalar um JDK compatível, selecione-o para Flutter com `flutter config --jdk-dir <caminho-do-jdk>` e confirme com `flutter doctor -v`.
+
+O identificador Android atual é provisório: `com.cryptoindicatorlab.crypto_indicator_lab`. Confirmar o identificador definitivo antes de qualquer release.
 
 Referências: https://docs.flutter.dev/install/with-vs-code ; https://docs.flutter.dev/platform-integration/android/setup ; https://docs.flutter.dev/deployment/android .
 
 ## Abrir no Codex
 
-No aplicativo desktop ChatGPT, selecione Codex, adicione/abra um projeto local e selecione a pasta `C:\Dev\crypto_indicator_lab`. Inicie uma tarefa nesse projeto, não em um repositório remoto. Se preferir o Codex CLI já instalado, execute:
+No aplicativo desktop ChatGPT, selecione Codex e abra a pasta `C:\Dev\quant_studies`. Se preferir o Codex CLI já instalado, execute:
 
 ```powershell
-cd C:\Dev\crypto_indicator_lab
+cd C:\Dev\quant_studies
 codex
 ```
 
@@ -60,7 +64,7 @@ Alternativamente: abra a pasta no VS Code com `code .` e use a extensão Codex, 
 
 > Leia AGENTS.md, README.md, SPECIFICATION.md, ARCHITECTURE.md, INDICATORS.md, ROADMAP.md e os mockups em design/. Confira o ambiente local com flutter doctor -v. Apresente as decisões em aberto e o plano do M0; implemente somente M0, se o ambiente permitir. Não expanda o MVP nem implemente módulos futuros. Execute as verificações previstas e informe os resultados reais.
 
-O primeiro APK de teste será gerado após a inicialização do projeto, por `flutter build apk --debug`, no caminho `build/app/outputs/flutter-apk/app-debug.apk`. A distribuição estável a amigos deve usar uma chave de assinatura própria, guardada fora do repositório.
+Após configurar o Android SDK, o APK de teste pode ser gerado por `flutter build apk --debug`, no caminho `build/app/outputs/flutter-apk/app-debug.apk`. A distribuição estável a amigos deve usar uma chave de assinatura própria, guardada fora do repositório.
 
 ## Dados e licença
 
@@ -69,3 +73,5 @@ Usar a Binance Vision apenas dentro dos usos autorizados. O APK compartilhado n�
 ## Decisões
 
 As fórmulas e os comportamentos técnicos propostos nos documentos devem ser usados para obter resultados reproduzíveis; parâmetros, biblioteca de gráfico e arquitetura de estado podem ser refinados com aprovação quando necessário. Consultar ROADMAP.md e evitar implementar tudo de uma vez.
+
+No M0, `material_ui` (resolvido para 1.14.0) fornece a API Material 3 usada pelo Flutter 3.50.4; licença BSD-3-Clause dos Flutter Authors. `flutter_lints` 6.0.0 é dependência de desenvolvimento, também BSD-3-Clause. O scaffold mantém `cupertino_icons` 1.0.9 (MIT), embora não seja usado na UI. Não há dependências de runtime para dados ou gráficos.
