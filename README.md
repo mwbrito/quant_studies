@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** M5 implementado. O app inclui análise de ativos, armazenamento local, favoritos e um guia offline das oito famílias de indicadores. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
+**Estado:** M6 implementado. O APK de debug foi gerado e validado no emulador Android em modo avião. A validação em um celular físico segue pendente.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
@@ -43,7 +43,7 @@ flutter devices
 
 Se o SDK estiver em uma localização personalizada, configure `flutter config --android-sdk <caminho-do-sdk>`. Depois execute `flutter doctor --android-licenses`, revise e aceite as licenças e rode `flutter doctor -v` e `flutter devices` novamente. Conecte um celular Android com depuração USB ou inicie um emulador para validar no dispositivo.
 
-O scaffold Android gerado usa Gradle 9.5.0 e requer Java 17 ou posterior (abaixo de 26). Este ambiente encontrou Java 11.0.24; depois de instalar um JDK compatível, selecione-o para Flutter com `flutter config --jdk-dir <caminho-do-jdk>` e confirme com `flutter doctor -v`.
+O projeto usa Gradle 9.5.0 e requer Java de 17 a 25. O Android Studio desta máquina já inclui Java 25 no diretório `C:\Program Files\Android\Android Studio\jbr`. Para usá-lo nesta sessão do PowerShell, defina `$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'` e confira `flutter doctor -v`.
 
 O identificador Android atual é provisório: `com.cryptoindicatorlab.crypto_indicator_lab`. Confirmar o identificador definitivo antes de qualquer release.
 
@@ -91,3 +91,20 @@ A migração do SQLite para a versão 2 preserva o histórico e adiciona favorit
 Para validar o M5, abra **Indicadores** em modo avião, busque `SMA` ou `medias moveis` e abra o detalhe. Confira o exemplo sintético, os parâmetros e as limitações. Na análise de um ativo, use **Como ler os indicadores** para abrir o mesmo guia para a sobreposição ou o painel ativos.
 
 Os exemplos do guia usam candles sintéticos de 1h e o mesmo motor da análise. Eles exibem até 48 candles, com uma sessão UTC de 24 candles para o VWAP. Essa consulta não grava a demonstração no SQLite.
+
+## Gerar e validar o APK do M6
+
+O APK local de debug fica em `build/app/outputs/flutter-apk/app-debug.apk`. O pacote foi inspecionado e não contém CSVs, bancos locais nem arquivos de chave. Para distribuir uma versão estável, ainda é preciso configurar a assinatura de release.
+
+No SDK Manager do Android Studio, selecione a plataforma Android API 36, Android SDK Build-Tools, Platform-Tools, Command-line Tools e o NDK lado a lado na versão `28.2.13676358`, usada pelo Flutter desta máquina. Revise e aceite as licenças solicitadas. Se usar um diretório de SDK personalizado, defina `ANDROID_HOME` na sessão do PowerShell com esse caminho. [Configuração oficial do Flutter para Android](https://docs.flutter.dev/platform-integration/android/setup)
+
+```powershell
+flutter doctor -v
+flutter devices
+flutter build apk --debug
+flutter install --debug -d <id-do-dispositivo>
+```
+
+Com o APK instalado, copie [m6_sintetico.csv](test/fixtures/m6_sintetico.csv) para o celular e ative o modo avião. Em **Dados**, use o símbolo `M6TESTE` e o intervalo **1h**. A prévia deve mostrar três candles aceitos. Confirme e repita a seleção para verificar que os três aparecem como duplicados. Em **Mercado**, abra o ativo, confira a variação de **+18,18%** em 24h e marque a estrela. Inspecione um candle com os botões anterior e seguinte, abra o guia e reinicie o app para verificar a persistência. Por fim, em **Dados**, cancele uma exclusão e depois confirme. A série deve sumir somente após a confirmação.
+
+O teste de integração no Windows cobre prévia, confirmação, repetição do CSV, favoritos, reabertura do SQLite e exclusão. O teste de interface percorre as cinco telas com texto a 200%. No emulador, o APK foi instalado e testado com modo avião ligado e Wi-Fi desligado. A seleção nativa de CSV, a consulta em Mercado e Análise e a persistência após reiniciar foram confirmadas. A validação no celular físico e com TalkBack fica pendente.

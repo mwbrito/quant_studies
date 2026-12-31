@@ -22,6 +22,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **M5 implementado.** O catálogo offline agrupa as oito famílias por finalidade e aceita busca por nome ou sigla. Os detalhes incluem fórmula, parâmetros, leitura, limitações e exemplos sintéticos calculados pelo motor do app. O guia também abre a partir da Análise.
 
+**M6 implementado e validado no emulador.** A revisão inclui localização PT-BR, navegação do gráfico por botões e teste das cinco telas com texto a 200%. A análise passou e os 31 testes foram aprovados. O build gerou `build/app/outputs/flutter-apk/app-debug.apk` após o reparo da API 36 do SDK. O APK foi instalado no emulador, que confirmou a importação nativa, a consulta e a persistência após reinício em modo avião. A inspeção do pacote não encontrou CSVs, bancos locais nem arquivos de chave. Ficam pendentes a validação em celular físico e a assinatura de release.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

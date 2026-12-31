@@ -50,6 +50,19 @@ class _AnalysisChartState extends State<AnalysisChart> {
     _move(_start + ((_count - count) / 2).round(), count);
   }
 
+  void _inspectAdjacent(int delta) {
+    final current = _selected ?? _data.candles.length - 1;
+    final index = current + delta;
+    final slot = _data.slot(index);
+    if (slot < _start || slot >= _start + _count) {
+      _move(slot - _count ~/ 2, _count);
+    }
+    setState(() {
+      _gapSelected = false;
+      _selected = index;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final index = _selected ?? _data.candles.length - 1;
@@ -193,6 +206,24 @@ class _AnalysisChartState extends State<AnalysisChart> {
               tooltip: 'Voltar ao fim',
               icon: const Icon(Icons.last_page),
               onPressed: () => _move(_slots - _count, _count),
+            ),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.chevron_left),
+              label: const Text('Candle anterior'),
+              onPressed: index > 0 ? () => _inspectAdjacent(-1) : null,
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.chevron_right),
+              label: const Text('Candle seguinte'),
+              onPressed: index < _data.candles.length - 1
+                  ? () => _inspectAdjacent(1)
+                  : null,
             ),
           ],
         ),

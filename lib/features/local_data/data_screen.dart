@@ -7,10 +7,25 @@ import '../../data/import/csv_candle_parser.dart';
 import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
 
+typedef PickedCsv = ({String name, Future<List<int>> Function() readBytes});
+
+Future<PickedCsv?> _pickLocalFile() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['csv'],
+  );
+  return file == null ? null : (name: file.name, readBytes: file.readAsBytes);
+}
+
 class DataScreen extends StatefulWidget {
-  const DataScreen({required this.repository, super.key});
+  const DataScreen({
+    required this.repository,
+    this.pickCsv = _pickLocalFile,
+    super.key,
+  });
 
   final MarketDataStore repository;
+  final Future<PickedCsv?> Function() pickCsv;
 
   @override
   State<DataScreen> createState() => _DataScreenState();
@@ -70,15 +85,13 @@ class _DataScreenState extends State<DataScreen> {
   }
 
   Future<void> _pickCsv() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['csv'],
-    );
-    if (!mounted || file == null) return;
-    final options = await _askImportMetadata();
-    if (!mounted || options == null) return;
+    setState(() => _busy = true);
     try {
-      final csv = utf8.decode(await file.readAsBytes(), allowMalformed: false);
+      final file = await widget.pickCsv();
+      if (!mounted || file == null) return;
+      final options = await _askImportMetadata();
+      if (!mounted || options == null) return;
+      final csv = utf8.decode(await file.readBytes(), allowMalformed: false);
       final parsed = const CsvCandleParser().parse(
         csv,
         interval: options.interval,
@@ -101,17 +114,21 @@ class _DataScreenState extends State<DataScreen> {
       _message('CSV não reconhecido: ${error.message}');
     } catch (error) {
       _message('Falha ao preparar a prévia: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<_ImportMetadata?> _askImportMetadata() async {
-    final symbolController = TextEditingController(text: 'BTCUSDT');
+    var symbolInput = 'BTCUSDT';
+    String? symbolError;
     var interval = CandleInterval.oneHour;
-    final result = await showDialog<_ImportMetadata>(
+    return showDialog<_ImportMetadata>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Identificar a série'),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,11 +138,18 @@ class _DataScreenState extends State<DataScreen> {
                 'não serão inferidos do nome.',
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: symbolController,
+              TextFormField(
+                initialValue: symbolInput,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
+                onChanged: (value) {
+                  symbolInput = value;
+                  if (symbolError != null) {
+                    setDialogState(() => symbolError = null);
+                  }
+                },
+                decoration: InputDecoration(
                   labelText: 'Símbolo (ex.: BTCUSDT)',
+                  errorText: symbolError,
                 ),
               ),
               const SizedBox(height: 12),
@@ -149,9 +173,11 @@ class _DataScreenState extends State<DataScreen> {
             ),
             FilledButton(
               onPressed: () {
-                final symbol = symbolController.text.trim().toUpperCase();
+                final symbol = symbolInput.trim().toUpperCase();
                 if (!RegExp(r'^[A-Z0-9]{4,20}$').hasMatch(symbol)) {
-                  _message('Informe um símbolo de 4 a 20 letras ou números.');
+                  setDialogState(
+                    () => symbolError = 'Use de 4 a 20 letras ou números.',
+                  );
                   return;
                 }
                 Navigator.pop(
@@ -165,8 +191,6 @@ class _DataScreenState extends State<DataScreen> {
         ),
       ),
     );
-    symbolController.dispose();
-    return result;
   }
 
   Future<void> _showPreview(ImportPreview preview) async {
@@ -191,7 +215,7 @@ class _DataScreenState extends State<DataScreen> {
                 Text('Aceitas: ${preview.acceptedCount}'),
                 Text('Duplicadas: ${preview.duplicateCount}'),
                 Text('Rejeitadas/conflitos: ${preview.rejectedCount}'),
-                Text('Gaps encontrados: ${preview.gapCount}'),
+                Text('Lacunas encontradas: ${preview.gapCount}'),
                 Text(
                   'Primeiro candle: ${_formatTime(preview.firstOpenTimeMs)}',
                 ),
@@ -207,8 +231,7 @@ class _DataScreenState extends State<DataScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
-                      'Os gaps serão preservados. Nenhum candle será criado '
-                      'para preencher intervalos ausentes.',
+                      'Os intervalos ausentes continuarão visíveis como lacunas.',
                     ),
                   ),
               ],
@@ -230,7 +253,6 @@ class _DataScreenState extends State<DataScreen> {
       ),
     );
     if (shouldImport != true || !mounted) return;
-    setState(() => _busy = true);
     try {
       final result = await widget.repository.commitImport(preview);
       await _reload();
@@ -244,8 +266,6 @@ class _DataScreenState extends State<DataScreen> {
       if (mounted) {
         _message('Importação cancelada sem alterar os dados: $error');
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -270,9 +290,8 @@ class _DataScreenState extends State<DataScreen> {
         ],
       ),
     );
-    if (accepted != true || summary.series.id == null) return;
-    await widget.repository.deleteSeries(summary.series.id!);
-    await _reload();
+    if (!mounted || accepted != true || summary.series.id == null) return;
+    await _remove(() => widget.repository.deleteSeries(summary.series.id!));
   }
 
   Future<void> _deleteDemo() async {
@@ -296,9 +315,20 @@ class _DataScreenState extends State<DataScreen> {
         ],
       ),
     );
-    if (accepted != true) return;
-    await widget.repository.deleteAllDemoData();
-    await _reload();
+    if (!mounted || accepted != true) return;
+    await _remove(widget.repository.deleteAllDemoData);
+  }
+
+  Future<void> _remove(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _reload();
+    } catch (error) {
+      _message('Falha ao remover dados: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _message(String message) {
@@ -364,11 +394,6 @@ class _DataScreenState extends State<DataScreen> {
                                     .headlineSmall,
                               ),
                               Text('${summary.candleCount} candles'),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Banco SQLite privado do aplicativo. Não há '
-                                'limite de armazenamento fictício.',
-                              ),
                             ],
                           ),
                         ),
@@ -434,9 +459,9 @@ class _DataScreenState extends State<DataScreen> {
           'Importação registrada: '
           '${_formatTime(series.importedAtUtc.millisecondsSinceEpoch)}',
         ),
-        isThreeLine: true,
         trailing: IconButton(
-          tooltip: 'Excluir série',
+          tooltip:
+              'Excluir série ${series.key.symbol} ${series.key.interval.label}',
           onPressed: _busy ? null : () => _deleteSeries(summary),
           icon: const Icon(Icons.delete_outline),
         ),

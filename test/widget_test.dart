@@ -12,6 +12,70 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('the five screens remain navigable at 200 percent text scale', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = _FakeMarketDataStore();
+    await store.loadDemoData();
+    await tester.pumpWidget(CryptoIndicatorLabApp(repository: store));
+    await tester.pumpAndSettle();
+    expect(find.text('BTCUSDT'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Mercado'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('BTCUSDT'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('BTCUSDT'));
+    await tester.pumpAndSettle();
+    final earlier = find.text('Candle anterior');
+    await tester.scrollUntilVisible(
+      earlier,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(earlier);
+    await tester.pumpAndSettle();
+    await tester.tap(earlier);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Candle selecionado'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Indicadores'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'SMA');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Médias móveis'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Médias móveis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exemplo sintético'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dados locais'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test(
     'analysis uses only closed candles and keeps gaps in UTC slots',
     () async {
@@ -86,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(IndicatorGuideScreen), findsOneWidget);
     expect(find.text('Exemplo sintético'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(find.text('VWAP'), findsOneWidget);
     await tester.enterText(search, 'abc123');
@@ -223,11 +287,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(IndicatorGuideScreen), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       expect(painter().panel.label, 'MACD');
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mercado'));
       await tester.pumpAndSettle();

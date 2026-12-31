@@ -26,6 +26,9 @@ class CryptoIndicatorLabApp extends StatelessWidget {
 
     return MaterialApp(
       title: 'Crypto Indicator Lab',
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: const ColorScheme.dark(
