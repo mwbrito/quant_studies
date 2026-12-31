@@ -20,6 +20,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **M4 implementado.** Início mostra o panorama técnico e os favoritos. Mercado oferece busca, filtros, variação de 24h e contagens de tendência da lista filtrada. A análise mostra o diagnóstico em quatro eixos. Favoritos e preferências ficam no SQLite. A validação em Android continua pendente.
 
+**M5 implementado.** O catálogo offline agrupa as oito famílias por finalidade e aceita busca por nome ou sigla. Os detalhes incluem fórmula, parâmetros, leitura, limitações e exemplos sintéticos calculados pelo motor do app. O guia também abre a partir da Análise.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

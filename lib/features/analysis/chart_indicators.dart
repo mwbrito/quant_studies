@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/indicators/indicator_values.dart';
+import '../indicators/indicator_catalog.dart';
 
 const chartMint = Color(0xFF36D8B6);
 const chartRed = Color(0xFFF4777C);
@@ -14,20 +15,14 @@ typedef ChartLine = ({
 });
 
 enum PriceOverlay {
-  averages('Médias', 'EMA 20 e SMA 50 suavizam o preço dos candles fechados.'),
-  bollinger(
-    'Bollinger',
-    'SMA 20 e bandas a dois desvios padrão populacionais.',
-  ),
-  vwap(
-    'VWAP',
-    'Média ponderada por volume na sessão UTC. A versão aproximada usa o preço típico.',
-  ),
-  keltner('Keltner', 'EMA 20 e bandas a dois ATR de 14 períodos.');
+  averages('Médias', IndicatorId.averages),
+  bollinger('Bollinger', IndicatorId.bollinger),
+  vwap('VWAP', IndicatorId.vwap),
+  keltner('Keltner', IndicatorId.keltner);
 
-  const PriceOverlay(this.label, this.description);
+  const PriceOverlay(this.label, this.guide);
   final String label;
-  final String description;
+  final IndicatorId guide;
 
   List<ChartLine> get lines => switch (this) {
     averages => [
@@ -49,20 +44,14 @@ enum PriceOverlay {
 }
 
 enum IndicatorPanel {
-  rsi(
-    'RSI',
-    'RSI de 14 períodos. Os níveis 30 e 70 contextualizam o momentum.',
-  ),
-  macd('MACD', 'EMA 12 menos EMA 26. O sinal é a EMA 9 da linha MACD.'),
-  atr('ATR', 'Amplitude verdadeira suavizada por Wilder em 14 períodos.'),
-  adx(
-    'ADX',
-    'Força da tendência em 14 períodos. +DI e −DI dão contexto de direção.',
-  );
+  rsi('RSI', IndicatorId.rsi),
+  macd('MACD', IndicatorId.macd),
+  atr('ATR', IndicatorId.atr),
+  adx('ADX', IndicatorId.adx);
 
-  const IndicatorPanel(this.label, this.description);
+  const IndicatorPanel(this.label, this.guide);
   final String label;
-  final String description;
+  final IndicatorId guide;
 
   List<ChartLine> get lines => switch (this) {
     rsi => [(label: 'RSI 14', color: chartMint, value: (p) => p.rsi)],

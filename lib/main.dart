@@ -4,6 +4,7 @@ import 'data/db/local_database.dart';
 import 'data/repositories/market_data_repository.dart';
 import 'domain/models/market_preferences.dart';
 import 'features/analysis/local_asset_list.dart';
+import 'features/indicators/indicator_catalog_screen.dart';
 import 'features/local_data/data_screen.dart';
 
 Future<void> main() async {
@@ -76,7 +77,7 @@ class _MainNavigationState extends State<MainNavigation> {
           openData: () => setState(() => _selectedIndex = 3),
         ),
         3 => DataScreen(repository: widget.repository),
-        _ => _PlaceholderPage(section: _sections[_selectedIndex]),
+        _ => const IndicatorCatalogScreen(),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -93,42 +94,6 @@ class _MainNavigationState extends State<MainNavigation> {
         ],
       ),
       restorationId: 'main-navigation',
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.section});
-
-  final _AppSection section;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              section.selectedIcon,
-              size: 48,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              section.label,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Estrutura inicial do aplicativo. Esta seção será implementada '
-              'em uma etapa futura do roadmap.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

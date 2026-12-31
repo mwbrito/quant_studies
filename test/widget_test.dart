@@ -5,6 +5,8 @@ import 'package:crypto_indicator_lab/domain/models/market_data.dart';
 import 'package:crypto_indicator_lab/domain/models/market_preferences.dart';
 import 'package:crypto_indicator_lab/features/analysis/analysis_chart_painter.dart';
 import 'package:crypto_indicator_lab/features/analysis/analysis_data.dart';
+import 'package:crypto_indicator_lab/features/indicators/indicator_catalog.dart';
+import 'package:crypto_indicator_lab/features/indicators/indicator_guide_screen.dart';
 import 'package:crypto_indicator_lab/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +47,7 @@ void main() {
     },
   );
 
-  testWidgets('shows the four tabs and switches between placeholder sections', (
+  testWidgets('shows the four tabs and opens the indicator catalog', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -60,13 +62,59 @@ void main() {
 
     await tester.tap(find.text('Indicadores'));
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Estrutura inicial do aplicativo. Esta seção será '
-        'implementada em uma etapa futura do roadmap.',
-      ),
-      findsOneWidget,
+    expect(find.text('Buscar indicador'), findsOneWidget);
+    expect(find.text('Médias móveis'), findsOneWidget);
+  });
+
+  testWidgets('search accepts names without accents and financial acronyms', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      CryptoIndicatorLabApp(repository: _FakeMarketDataStore()),
     );
+    await tester.tap(find.text('Indicadores'));
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField);
+    await tester.enterText(search, 'medias moveis');
+    await tester.pumpAndSettle();
+    expect(find.text('Médias móveis'), findsOneWidget);
+    expect(find.text('ADX'), findsNothing);
+    await tester.enterText(search, 'vWaP');
+    await tester.pumpAndSettle();
+    expect(find.text('VWAP'), findsOneWidget);
+    await tester.tap(find.text('VWAP'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IndicatorGuideScreen), findsOneWidget);
+    expect(find.text('Exemplo sintético'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('VWAP'), findsOneWidget);
+    await tester.enterText(search, 'abc123');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nenhum indicador encontrado'), findsOneWidget);
+  });
+
+  testWidgets('all eight guides render a labelled synthetic chart', (
+    tester,
+  ) async {
+    expect(indicatorCatalog.keys, containsAll(IndicatorId.values));
+    for (final id in IndicatorId.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: IndicatorGuideScreen(key: ValueKey(id), id: id),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(indicatorCatalog[id]!.name), findsOneWidget);
+      expect(find.text('Exemplo sintético'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('indicator-example-chart')),
+        findsOneWidget,
+      );
+      expect(find.text('Fórmula resumida'), findsOneWidget);
+      expect(find.text('Parâmetros do MVP'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('Data tab loads local synthetic demo from its store', (
@@ -161,6 +209,23 @@ void main() {
       await right.up();
       await tester.pumpAndSettle();
       expect(painter().count, lessThan(beforePinch));
+
+      final help = find.text('Como ler os indicadores');
+      await tester.ensureVisible(help);
+      await tester.pumpAndSettle();
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('Bandas de Bollinger'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(IndicatorGuideScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(painter().panel.label, 'MACD');
 
       await tester.pageBack();
       await tester.pumpAndSettle();

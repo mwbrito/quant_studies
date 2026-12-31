@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** M4 implementado. Início e Mercado mostram resumos, favoritos e diagnósticos a partir do histórico local. A aba Dados oferece SQLite, importação CSV com prévia e demonstração sintética. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
+**Estado:** M5 implementado. O app inclui análise de ativos, armazenamento local, favoritos e um guia offline das oito famílias de indicadores. A validação em Android está pendente porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
@@ -87,3 +87,7 @@ O M3 usa `CustomPainter` do Flutter para traçar candles, volume e indicadores e
 Para validar o M4, procure `btcusdt` em **Mercado**, marque a estrela, filtre por **Favoritos** e mude o intervalo. Reinicie em modo avião e confira a estrela, o filtro e o intervalo. Em **Início**, toque em um favorito para atualizar o panorama e abra-o para conferir os indicadores que justificam cada classificação.
 
 A migração do SQLite para a versão 2 preserva o histórico e adiciona favoritos por símbolo e origem, os filtros de Mercado e o ativo selecionado para o panorama. Mercado usa 1h como intervalo inicial. A variação de 24h exige o candle no horário exato no mesmo histórico. O diagnóstico usa uma tolerância relativa de `1e-8` ao comparar o fechamento com o VWAP.
+
+Para validar o M5, abra **Indicadores** em modo avião, busque `SMA` ou `medias moveis` e abra o detalhe. Confira o exemplo sintético, os parâmetros e as limitações. Na análise de um ativo, use **Como ler os indicadores** para abrir o mesmo guia para a sobreposição ou o painel ativos.
+
+Os exemplos do guia usam candles sintéticos de 1h e o mesmo motor da análise. Eles exibem até 48 candles, com uma sessão UTC de 24 candles para o VWAP. Essa consulta não grava a demonstração no SQLite.

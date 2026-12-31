@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/models/market_data.dart';
+import '../indicators/indicator_catalog.dart';
+import '../indicators/indicator_guide_screen.dart';
 import 'analysis_chart_painter.dart';
 import 'analysis_data.dart';
 import 'chart_indicators.dart';
@@ -199,24 +201,29 @@ class _AnalysisChartState extends State<AnalysisChart> {
         else
           _inspection(index, overlayLines, panelLines),
         TextButton.icon(
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Indicadores do gráfico'),
-              content: Text('${_overlay.description}\n\n${_panel.description}'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Fechar'),
-                ),
-              ],
-            ),
-          ),
+          onPressed: _openGuide,
           icon: const Icon(Icons.info_outline),
           label: const Text('Como ler os indicadores'),
         ),
       ],
     );
+  }
+
+  Future<void> _openGuide() async {
+    final id = await showDialog<IndicatorId>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Indicadores do gráfico'),
+        children: [
+          for (final guide in [_overlay.guide, _panel.guide])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, guide),
+              child: Text(indicatorCatalog[guide]!.name),
+            ),
+        ],
+      ),
+    );
+    if (id != null && mounted) await openIndicatorGuide(context, id);
   }
 
   Widget _legend(List<ChartLine> lines, List<String> extras) => Wrap(
