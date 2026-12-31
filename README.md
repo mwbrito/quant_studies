@@ -1,6 +1,6 @@
 # Crypto Indicator Lab
 
-**Estado:** M0 implementado: skeleton Flutter Android, tema escuro Material 3 e navegação base de quatro abas. As telas permanecem como placeholders. A validação de build Android está bloqueada porque o Android SDK não foi encontrado neste ambiente.
+**Estado:** M1 implementado: armazenamento SQLite local, importação CSV com prévia e demonstração sintética na aba Dados. O app ainda não foi compilado/validado em Android porque o ambiente local não tem Android SDK e usa Java 11, incompatível com o Gradle gerado.
 
 Aplicativo Android de análise técnica de criptoativos, para uso pessoal e testes privados com amigos. O objetivo é transformar histórico de candles em gráficos e diagnósticos explicáveis, com processamento local. Não é uma corretora, robô de execução ou sistema de recomendação de investimento.
 
@@ -74,4 +74,6 @@ Usar a Binance Vision apenas dentro dos usos autorizados. O APK compartilhado n�
 
 As fórmulas e os comportamentos técnicos propostos nos documentos devem ser usados para obter resultados reproduzíveis; parâmetros, biblioteca de gráfico e arquitetura de estado podem ser refinados com aprovação quando necessário. Consultar ROADMAP.md e evitar implementar tudo de uma vez.
 
-No M0, `material_ui` (resolvido para 1.14.0) fornece a API Material 3 usada pelo Flutter 3.50.4; licença BSD-3-Clause dos Flutter Authors. `flutter_lints` 6.0.0 é dependência de desenvolvimento, também BSD-3-Clause. O scaffold mantém `cupertino_icons` 1.0.9 (MIT), embora não seja usado na UI. Não há dependências de runtime para dados ou gráficos.
+Dependências do projeto: `material_ui` (resolvido para 1.14.0), API Material 3, BSD-3-Clause dos Flutter Authors; `sqflite` 2.4.8 e `sqflite_common_ffi` 2.4.8 (testes desktop), BSD 2-Clause; `file_picker` 13.6.3, MIT. `flutter_lints` 6.0.0 é dependência de desenvolvimento BSD-3-Clause. `cupertino_icons` 1.0.9, herdada do scaffold, é MIT e não é usada na UI. Não há dependências de serviço de dados ou gráficos.
+
+Defaults do M1: demonstração com 500 candles em cada combinação dos 3 símbolos e 4 timeframes iniciais, gerados localmente e sem dados de terceiros. O CSV sempre pede símbolo e timeframe; a identidade da fonte usa o nome de arquivo normalizado em minúsculas. Timestamps aceitos são ISO 8601 com timezone explícito, Unix em milissegundos (13 dígitos) ou microssegundos (16 dígitos). Candles ainda abertos são rejeitados; conflitos na mesma chave permanecem intactos.

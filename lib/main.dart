@@ -1,11 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const CryptoIndicatorLabApp());
+import 'data/db/local_database.dart';
+import 'data/repositories/market_data_repository.dart';
+import 'features/local_data/data_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final repository = MarketDataRepository(await LocalDatabase.openMobile());
+  runApp(CryptoIndicatorLabApp(repository: repository));
 }
 
 class CryptoIndicatorLabApp extends StatelessWidget {
-  const CryptoIndicatorLabApp({super.key});
+  const CryptoIndicatorLabApp({required this.repository, super.key});
+
+  final MarketDataStore repository;
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +35,15 @@ class CryptoIndicatorLabApp extends StatelessWidget {
         scaffoldBackgroundColor: background,
         useMaterial3: true,
       ),
-      home: const MainNavigation(),
+      home: MainNavigation(repository: repository),
     );
   }
 }
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  const MainNavigation({required this.repository, super.key});
+
+  final MarketDataStore repository;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -53,7 +63,9 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Crypto Indicator Lab')),
-      body: _PlaceholderPage(section: _sections[_selectedIndex]),
+      body: _selectedIndex == 3
+          ? DataScreen(repository: widget.repository)
+          : _PlaceholderPage(section: _sections[_selectedIndex]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {

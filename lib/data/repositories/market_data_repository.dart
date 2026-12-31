@@ -1,0 +1,369 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../data/db/local_database.dart';
+import '../../data/demo/demo_data_generator.dart';
+import '../../data/import/csv_candle_parser.dart';
+import '../../domain/models/market_data.dart';
+
+class ImportPreview {
+  const ImportPreview({
+    required this.series,
+    required this.sourceFormat,
+    required this.candles,
+    required this.dataRows,
+    required this.duplicateCount,
+    required this.rejectedCount,
+    required this.gapCount,
+    required this.errors,
+  });
+
+  final MarketSeries series;
+  final String sourceFormat;
+  final List<Candle> candles;
+  final int dataRows;
+  final int duplicateCount;
+  final int rejectedCount;
+  final int gapCount;
+  final List<String> errors;
+
+  int get acceptedCount => candles.length;
+  int? get firstOpenTimeMs => candles.isEmpty ? null : candles.first.openTimeMs;
+  int? get lastOpenTimeMs => candles.isEmpty ? null : candles.last.openTimeMs;
+}
+
+class ImportCommitResult {
+  const ImportCommitResult({
+    required this.inserted,
+    required this.duplicates,
+    required this.conflicts,
+  });
+
+  final int inserted;
+  final int duplicates;
+  final int conflicts;
+}
+
+abstract interface class MarketDataStore {
+  Future<StorageSummary> getStorageSummary();
+
+  Future<List<SeriesSummary>> getSeriesSummaries();
+
+  Future<List<Candle>> getCandles(int seriesId);
+
+  Future<List<ImportRun>> getImportRuns(int seriesId);
+
+  Future<ImportPreview> previewImport(
+    MarketSeries series,
+    CsvParseResult parsed,
+  );
+
+  Future<ImportCommitResult> commitImport(ImportPreview preview);
+
+  Future<int> loadDemoData();
+
+  Future<void> deleteSeries(int seriesId);
+
+  Future<void> deleteAllDemoData();
+}
+
+class MarketDataRepository implements MarketDataStore {
+  const MarketDataRepository(this.localDatabase);
+
+  final LocalDatabase localDatabase;
+
+  @override
+  Future<StorageSummary> getStorageSummary() async {
+    final database = await localDatabase.database;
+    final seriesCount =
+        (await database.rawQuery('SELECT COUNT(*) FROM series'))
+                .single
+                .values
+                .single
+            as int;
+    final candleCount =
+        (await database.rawQuery('SELECT COUNT(*) FROM candles'))
+                .single
+                .values
+                .single
+            as int;
+    return StorageSummary(seriesCount: seriesCount, candleCount: candleCount);
+  }
+
+  @override
+  Future<List<SeriesSummary>> getSeriesSummaries() async {
+    final database = await localDatabase.database;
+    final rows = await database.rawQuery('''
+      SELECT s.*, COUNT(c.open_time_ms) AS candle_count,
+        MIN(c.open_time_ms) AS first_open_time_ms,
+        MAX(c.open_time_ms) AS last_open_time_ms
+      FROM series s
+      LEFT JOIN candles c ON c.series_id = s.id
+      GROUP BY s.id
+      ORDER BY s.origin, s.symbol, s.interval, s.source_label
+    ''');
+    return rows
+        .map((row) {
+          final candleCount = row['candle_count']! as int;
+          return SeriesSummary(
+            series: _seriesFromRow(row),
+            candleCount: candleCount,
+            firstOpenTimeMs: row['first_open_time_ms'] as int?,
+            lastOpenTimeMs: row['last_open_time_ms'] as int?,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<Candle>> getCandles(int seriesId) async {
+    final database = await localDatabase.database;
+    final rows = await database.query(
+      'candles',
+      where: 'series_id = ?',
+      whereArgs: [seriesId],
+      orderBy: 'open_time_ms ASC',
+    );
+    return rows.map(_candleFromRow).toList(growable: false);
+  }
+
+  @override
+  Future<List<ImportRun>> getImportRuns(int seriesId) async {
+    final database = await localDatabase.database;
+    final rows = await database.query(
+      'import_runs',
+      where: 'series_id = ?',
+      whereArgs: [seriesId],
+      orderBy: 'imported_at_utc DESC, id DESC',
+    );
+    return rows
+        .map(
+          (row) => ImportRun(
+            id: row['id']! as int,
+            seriesId: row['series_id']! as int,
+            fileName: row['file_name']! as String,
+            importedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+              row['imported_at_utc']! as int,
+              isUtc: true,
+            ),
+            rowsTotal: row['rows_total']! as int,
+            insertedCount: row['inserted_count']! as int,
+            duplicateCount: row['duplicate_count']! as int,
+            rejectedCount: row['rejected_count']! as int,
+            gapCount: row['gap_count']! as int,
+            firstOpenTimeMs: row['first_open_time_ms'] as int?,
+            lastOpenTimeMs: row['last_open_time_ms'] as int?,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<ImportPreview> previewImport(
+    MarketSeries series,
+    CsvParseResult parsed,
+  ) async {
+    final database = await localDatabase.database;
+    final existingSeries = await _findSeries(database, series.key);
+    final existing = existingSeries == null
+        ? <int, Candle>{}
+        : await _readCandleMap(database, existingSeries['id']! as int);
+    var duplicateCount = parsed.duplicatesInFile;
+    var conflictCount = 0;
+    final accepted = <Candle>[];
+    for (final candle in parsed.candles) {
+      final previous = existing[candle.openTimeMs];
+      if (previous == null) {
+        accepted.add(candle);
+      } else if (previous.sameValues(candle)) {
+        duplicateCount++;
+      } else {
+        conflictCount++;
+      }
+    }
+    return ImportPreview(
+      series: series,
+      sourceFormat: parsed.sourceFormat,
+      candles: List.unmodifiable(accepted),
+      dataRows: parsed.dataRows,
+      duplicateCount: duplicateCount,
+      rejectedCount: parsed.rejectedRows + conflictCount,
+      gapCount: parsed.gapCount,
+      errors: parsed.errors,
+    );
+  }
+
+  @override
+  Future<ImportCommitResult> commitImport(ImportPreview preview) async {
+    final database = await localDatabase.database;
+    return database.transaction((transaction) async {
+      final seriesId = await _getOrCreateSeries(transaction, preview.series);
+      final existing = await _readCandleMap(transaction, seriesId);
+      var duplicates = preview.duplicateCount;
+      var conflicts = 0;
+      var inserted = 0;
+      final batch = transaction.batch();
+      for (final candle in preview.candles) {
+        final previous = existing[candle.openTimeMs];
+        if (previous != null) {
+          if (previous.sameValues(candle)) {
+            duplicates++;
+          } else {
+            conflicts++;
+          }
+          continue;
+        }
+        existing[candle.openTimeMs] = candle;
+        batch.insert('candles', _candleToRow(seriesId, candle));
+        inserted++;
+      }
+      await batch.commit(noResult: true);
+      final importedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await transaction.update(
+        'series',
+        {'imported_at_utc': importedAt},
+        where: 'id = ?',
+        whereArgs: [seriesId],
+      );
+      await transaction.insert('import_runs', {
+        'series_id': seriesId,
+        'file_name': preview.series.sourceLabel,
+        'imported_at_utc': importedAt,
+        'rows_total': preview.dataRows,
+        'inserted_count': inserted,
+        'duplicate_count': duplicates,
+        'rejected_count': preview.rejectedCount + conflicts,
+        'gap_count': preview.gapCount,
+        'first_open_time_ms': preview.firstOpenTimeMs,
+        'last_open_time_ms': preview.lastOpenTimeMs,
+      });
+      return ImportCommitResult(
+        inserted: inserted,
+        duplicates: duplicates,
+        conflicts: conflicts,
+      );
+    });
+  }
+
+  @override
+  Future<int> loadDemoData() async {
+    final generated = const DemoDataGenerator().generateAll();
+    final database = await localDatabase.database;
+    return database.transaction((transaction) async {
+      var inserted = 0;
+      final batch = transaction.batch();
+      for (final data in generated) {
+        final seriesId = await _getOrCreateSeries(transaction, data.series);
+        final existing = await _readCandleMap(transaction, seriesId);
+        for (final candle in data.candles) {
+          if (existing.containsKey(candle.openTimeMs)) continue;
+          batch.insert('candles', _candleToRow(seriesId, candle));
+          inserted++;
+        }
+      }
+      await batch.commit(noResult: true);
+      return inserted;
+    });
+  }
+
+  @override
+  Future<void> deleteSeries(int seriesId) async {
+    final database = await localDatabase.database;
+    await database.delete('series', where: 'id = ?', whereArgs: [seriesId]);
+  }
+
+  @override
+  Future<void> deleteAllDemoData() async {
+    final database = await localDatabase.database;
+    await database.delete('series', where: "origin = 'synthetic'");
+  }
+
+  Future<int> _getOrCreateSeries(
+    DatabaseExecutor database,
+    MarketSeries series,
+  ) async {
+    final normalized = series.key.normalized();
+    final existing = await _findSeries(database, normalized);
+    if (existing != null) return existing['id']! as int;
+    return database.insert('series', {
+      'symbol': normalized.symbol,
+      'interval': normalized.interval.label,
+      'source_id': normalized.sourceId,
+      'source_label': series.sourceLabel,
+      'origin': series.origin.name,
+      'provenance': series.provenance,
+      'imported_at_utc': series.importedAtUtc.toUtc().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<Map<String, Object?>?> _findSeries(
+    DatabaseExecutor database,
+    SeriesKey key,
+  ) async {
+    final normalized = key.normalized();
+    final rows = await database.query(
+      'series',
+      where: 'symbol = ? AND interval = ? AND source_id = ?',
+      whereArgs: [
+        normalized.symbol,
+        normalized.interval.label,
+        normalized.sourceId,
+      ],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
+  Future<Map<int, Candle>> _readCandleMap(
+    DatabaseExecutor database,
+    int seriesId,
+  ) async {
+    final rows = await database.query(
+      'candles',
+      where: 'series_id = ?',
+      whereArgs: [seriesId],
+    );
+    return {
+      for (final row in rows)
+        (row['open_time_ms']! as int): _candleFromRow(row),
+    };
+  }
+
+  MarketSeries _seriesFromRow(Map<String, Object?> row) => MarketSeries(
+    id: row['id']! as int,
+    key: SeriesKey(
+      symbol: row['symbol']! as String,
+      interval: CandleInterval.fromLabel(row['interval']! as String)!,
+      sourceId: row['source_id']! as String,
+    ),
+    sourceLabel: row['source_label']! as String,
+    origin: DataOrigin.values.byName(row['origin']! as String),
+    importedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+      row['imported_at_utc']! as int,
+      isUtc: true,
+    ),
+    provenance: row['provenance'] as String?,
+  );
+
+  Candle _candleFromRow(Map<String, Object?> row) => Candle(
+    openTimeMs: row['open_time_ms']! as int,
+    open: (row['open']! as num).toDouble(),
+    high: (row['high']! as num).toDouble(),
+    low: (row['low']! as num).toDouble(),
+    close: (row['close']! as num).toDouble(),
+    volumeBase: (row['volume_base']! as num).toDouble(),
+    quoteVolume: (row['quote_volume'] as num?)?.toDouble(),
+    closeTimeMs: row['close_time_ms'] as int?,
+  );
+
+  Map<String, Object?> _candleToRow(int seriesId, Candle candle) => {
+    'series_id': seriesId,
+    'open_time_ms': candle.openTimeMs,
+    'open': candle.open,
+    'high': candle.high,
+    'low': candle.low,
+    'close': candle.close,
+    'volume_base': candle.volumeBase,
+    'quote_volume': candle.quoteVolume,
+    'close_time_ms': candle.closeTimeMs,
+  };
+}

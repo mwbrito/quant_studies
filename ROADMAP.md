@@ -2,7 +2,7 @@
 
 Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar e ser verificada antes de avançar. O proprietário aprova mudança de escopo.
 
-**Status em 31/12/2026:** M0 implementado com skeleton Android Flutter, tema escuro Material 3 e quatro abas placeholder. `flutter analyze` e `flutter test` aprovados. O build APK e a validação em aparelho/emulador continuam pendentes: `flutter doctor -v` não localizou o Android SDK, `flutter devices` listou somente Windows, Chrome e Edge, e o Java detectado (11.0.24) é incompatível com o Gradle 9.5.0 do scaffold, que exige Java 17 ou posterior abaixo de 26.
+**Status em 31/12/2026:** M0 e M1 implementados. M1 inclui SQLite versionado, modelos, demo determinística, importação CSV com prévia e confirmação, e tela Dados. `dart format` concluído, `flutter analyze` sem problemas e 12 testes aprovados. Build APK e smoke test Android pendentes: `flutter doctor -v` não localizou o Android SDK, `flutter devices` listou somente Windows, Chrome e Edge, e o Java detectado (11.0.24) é incompatível com o Gradle 9.5.0 do scaffold, que exige Java 17 ou posterior abaixo de 26.
 
 | Módulo | Entrega concreta | Critério de saída |
 |---|---|---|
