@@ -14,6 +14,7 @@ class AnalysisChartPainter extends CustomPainter {
     required this.overlay,
     required this.panel,
     required this.scheme,
+    this.openTimeMs,
   });
 
   static const axisWidth = 70.0;
@@ -30,6 +31,7 @@ class AnalysisChartPainter extends CustomPainter {
   final PriceOverlay overlay;
   final IndicatorPanel panel;
   final ColorScheme scheme;
+  final int? openTimeMs;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -128,6 +130,9 @@ class AnalysisChartPainter extends CustomPainter {
       final candle = data.candles[i];
       final center = x(i);
       ink.color = candle.close >= candle.open ? chartMint : chartRed;
+      if (candle.openTimeMs == openTimeMs) {
+        ink.color = ink.color.withValues(alpha: 0.5);
+      }
       canvas.drawLine(
         Offset(center, priceY(candle.high)),
         Offset(center, priceY(candle.low)),
@@ -318,7 +323,8 @@ class AnalysisChartPainter extends CustomPainter {
       selected != oldDelegate.selected ||
       overlay != oldDelegate.overlay ||
       panel != oldDelegate.panel ||
-      scheme != oldDelegate.scheme;
+      scheme != oldDelegate.scheme ||
+      openTimeMs != oldDelegate.openTimeMs;
 }
 
 class _Range {

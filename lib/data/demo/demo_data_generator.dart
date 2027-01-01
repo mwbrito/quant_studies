@@ -20,7 +20,7 @@ class DemoDataGenerator {
 
   List<GeneratedSeries> generateAll() => [
     for (final entry in _symbols.entries)
-      for (final interval in CandleInterval.values)
+      for (final interval in CandleInterval.standard)
         generate(symbol: entry.key, basePrice: entry.value, interval: interval),
   ];
 

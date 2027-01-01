@@ -10,8 +10,15 @@ import 'analysis_data.dart';
 import 'chart_indicators.dart';
 
 class AnalysisChart extends StatefulWidget {
-  const AnalysisChart({required this.data, super.key});
+  const AnalysisChart({
+    required this.data,
+    this.openTimeMs,
+    this.onOpenGuide,
+    super.key,
+  });
   final AnalysisData data;
+  final int? openTimeMs;
+  final VoidCallback? onOpenGuide;
 
   @override
   State<AnalysisChart> createState() => _AnalysisChartState();
@@ -30,6 +37,18 @@ class _AnalysisChartState extends State<AnalysisChart> {
   var _gestureCount = 0;
   var _gestureAnchor = 0.0;
   var _gapSelected = false;
+
+  @override
+  void didUpdateWidget(covariant AnalysisChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldSlots = oldWidget.data.slot(oldWidget.data.candles.length - 1) + 1;
+    final followEnd = _start + _count >= oldSlots;
+    _count = _count.clamp(_minimum, _maximum);
+    _start = followEnd ? _slots - _count : _start.clamp(0, _slots - _count);
+    if (_selected != null && _selected! >= _data.candles.length) {
+      _selected = null;
+    }
+  }
 
   void _move(int start, int count) {
     setState(() {
@@ -168,6 +187,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
                       overlay: _overlay,
                       panel: _panel,
                       scheme: Theme.of(context).colorScheme,
+                      openTimeMs: widget.openTimeMs,
                     ),
                   ),
                 );
@@ -241,6 +261,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
   }
 
   Future<void> _openGuide() async {
+    widget.onOpenGuide?.call();
     final id = await showDialog<IndicatorId>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -282,7 +303,11 @@ class _AnalysisChartState extends State<AnalysisChart> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${_selected == null ? 'Último candle' : 'Candle selecionado'}'
+              '${candle.openTimeMs == widget.openTimeMs
+                  ? 'Candle em formação'
+                  : _selected == null
+                  ? 'Último candle'
+                  : 'Candle selecionado'}'
               ' · ${formatUtc(candle.openTimeMs)}',
             ),
             const SizedBox(height: 6),

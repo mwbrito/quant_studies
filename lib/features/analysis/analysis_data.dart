@@ -10,6 +10,21 @@ class AnalysisData {
   final List<IndicatorPoint> points;
   final DateTime cutoff;
 
+  AnalysisData withOpenCandle(Candle candle) {
+    if (candles.isNotEmpty && candle.openTimeMs <= candles.last.openTimeMs) {
+      return this;
+    }
+    return AnalysisData._(
+      series,
+      List.unmodifiable([...candles, candle]),
+      List.unmodifiable([
+        ...points,
+        IndicatorPoint(openTimeMs: candle.openTimeMs),
+      ]),
+      cutoff,
+    );
+  }
+
   int get step => series.key.interval.duration.inMilliseconds;
   int slot(int index) =>
       (candles[index].openTimeMs - candles.first.openTimeMs) ~/ step;
@@ -42,12 +57,21 @@ class AnalysisData {
         (row) => row.openTimeMs + step <= cutoff.millisecondsSinceEpoch,
       ),
     );
+    return AnalysisData.fromCandles(series, candles, cutoffUtc: cutoff);
+  }
+
+  static AnalysisData fromCandles(
+    MarketSeries series,
+    List<Candle> candles, {
+    required DateTime cutoffUtc,
+  }) {
+    final cutoff = cutoffUtc.toUtc();
     final points = const IndicatorEngine().calculate(
       candles,
       interval: series.key.interval,
       cutoffUtc: cutoff,
     );
-    return AnalysisData._(series, candles, points, cutoff);
+    return AnalysisData._(series, List.unmodifiable(candles), points, cutoff);
   }
 }
 

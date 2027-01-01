@@ -1,4 +1,5 @@
 enum CandleInterval {
+  oneMinute('1m', Duration(minutes: 1)),
   fifteenMinutes('15m', Duration(minutes: 15)),
   oneHour('1h', Duration(hours: 1)),
   fourHours('4h', Duration(hours: 4)),
@@ -17,6 +18,8 @@ enum CandleInterval {
     }
     return null;
   }
+
+  static const standard = [fifteenMinutes, oneHour, fourHours, oneDay];
 }
 
 enum DataOrigin { synthetic, csv }

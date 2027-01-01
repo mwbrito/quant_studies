@@ -116,6 +116,23 @@ Defaults do M1: demonstração com 500 candles em cada combinação dos 3 símbo
 
 Com o ambiente Android configurado, rode `flutter run`. Abra **Dados**, carregue a demonstração sintética e selecione **Mercado → BTCUSDT**. Troque de intervalo, experimente uma sobreposição e um painel, aproxime com dois dedos, arraste para consultar um período anterior e toque em um candle para inspecionar OHLCV e os indicadores.
 
+Para acompanhar BTCUSDT, ETHUSDT ou SOLUSDT em 1 minuto, abra a análise e
+toque em **Ao vivo · 1m**. O aplicativo busca até 24 horas de candles fechados
+pela API pública da Binance Spot e acompanha o candle em formação enquanto a
+tela está aberta. O candle aberto é provisório; indicadores e diagnóstico usam
+somente candles fechados. Os candles fechados ficam em uma série SQLite própria
+da API, separada da demonstração e dos arquivos Vision. Ao sair da tela ou
+colocar o app em segundo plano, a conexão é encerrada. Se houver desconexão,
+o último valor permanece identificado como possivelmente desatualizado; use
+**Ativar ao vivo** para buscar novamente o histórico e reconectar. Depois de
+retornar à lista e reabrir a análise, o intervalo **1m** armazenado também
+pode ser consultado offline na fonte Binance Spot · API.
+
+O recurso usa dados de rede e não coleta em segundo plano. Ainda não há
+medição de consumo de dados ou bateria em celular físico, nem opção de limitar
+o uso a Wi-Fi. A API pública não exige credenciais para esse fluxo; o acesso e
+os dados estão sujeitos aos termos aplicáveis da Binance para dados de API.
+
 O M3 usa `CustomPainter` do Flutter para traçar candles, volume e indicadores em uma escala compartilhada de tempo UTC. O gráfico abre com até 48 intervalos visíveis, com EMA 20, SMA 50 e painel RSI. A análise mantém a última série escolhida por ativo e origem enquanto o app estiver aberto.
 
 Para validar o M4, procure `btcusdt` em **Mercado**, marque a estrela, filtre por **Favoritos** e mude o intervalo. Reinicie em modo avião e confira a estrela, o filtro e o intervalo. Em **Início**, toque em um favorito para atualizar o panorama e abra-o para conferir os indicadores que justificam cada classificação.

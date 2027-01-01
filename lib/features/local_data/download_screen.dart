@@ -102,7 +102,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
             initialValue: interval,
             decoration: const InputDecoration(labelText: 'Intervalo'),
             items: [
-              for (final value in CandleInterval.values)
+              for (final value in CandleInterval.standard)
                 DropdownMenuItem(value: value, child: Text(value.label)),
             ],
             onChanged: busy

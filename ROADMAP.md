@@ -28,6 +28,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **Otimização do download.** Meses com pelo menos 16 dias selecionados usam arquivo mensal; os demais e o fallback de mensal ausente usam até quatro downloads diários simultâneos. A disponibilidade depende da publicação pela Binance Vision.
 
+**Análise intraday ao vivo.** A análise permite iniciar manualmente candles Spot de 1 minuto, com histórico recente da API e atualizações enquanto a tela está ativa. O candle em formação não entra nos indicadores. No emulador Android, foram observados a conexão, o candle em formação e o estado desconectado após desligar. A validação no celular físico, a medição de bateria e dados e a opção de rede não tarifada ficam pendentes.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

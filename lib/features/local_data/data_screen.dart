@@ -158,7 +158,7 @@ class _DataScreenState extends State<DataScreen> {
                 initialValue: interval,
                 decoration: const InputDecoration(labelText: 'Timeframe'),
                 items: [
-                  for (final item in CandleInterval.values)
+                  for (final item in CandleInterval.standard)
                     DropdownMenuItem(value: item, child: Text(item.label)),
                 ],
                 onChanged: (value) {

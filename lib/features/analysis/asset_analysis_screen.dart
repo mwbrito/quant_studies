@@ -5,6 +5,7 @@ import '../../domain/models/market_data.dart';
 import 'analysis_chart.dart';
 import 'analysis_data.dart';
 import 'diagnosis_card.dart';
+import 'live_analysis.dart';
 
 class AssetAnalysisScreen extends StatefulWidget {
   const AssetAnalysisScreen({
@@ -40,6 +41,7 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
   late bool _favorite = widget.favorite;
   late CandleInterval? _unavailable = widget.unavailableInterval;
   bool _savingFavorite = false;
+  bool _live = false;
 
   Future<void> _toggleFavorite() async {
     setState(() => _savingFavorite = true);
@@ -59,6 +61,7 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
 
   void _select(MarketSeries series) {
     setState(() {
+      _live = false;
       _series = series;
       _unavailable = null;
       _load = AnalysisData.load(widget.store, series);
@@ -98,117 +101,147 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            Text(
-              _series.origin == DataOrigin.synthetic
-                  ? 'Spot · Demonstração sintética'
-                  : 'Spot · Dados importados',
-            ),
-            const SizedBox(height: 8),
-            if (_unavailable case final requested?)
-              Text(
-                'Sem dados em ${requested.label}. Escolha um intervalo disponível.',
-              ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final option in CandleInterval.values)
-                  ChoiceChip(
-                    label: Text(option.label),
-                    selected: option == interval,
-                    tooltip:
-                        widget.series.any((item) => item.key.interval == option)
-                        ? null
-                        : 'Sem dados neste intervalo',
-                    onSelected:
-                        widget.series.any((item) => item.key.interval == option)
-                        ? (_) => _selectInterval(option)
-                        : null,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (sources.length > 1)
-              DropdownButtonFormField<int>(
-                key: ValueKey(_series.id),
-                initialValue: _series.id,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Fonte local'),
-                items: [
-                  for (final source in sources)
-                    DropdownMenuItem(
-                      value: source.id,
-                      child: Text(
-                        source.sourceLabel,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (id) {
-                  if (id != null && id != _series.id) {
-                    _select(sources.firstWhere((source) => source.id == id));
-                  }
-                },
+        child: _live
+            ? LiveAnalysis(
+                store: widget.store,
+                symbol: _series.key.symbol,
+                onClose: () => setState(() => _live = false),
               )
-            else
-              Text('Fonte local: ${_series.sourceLabel}'),
-            const SizedBox(height: 12),
-            FutureBuilder<AnalysisData>(
-              future: _load,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Column(
-                    children: [
-                      const Text('Não foi possível carregar a série local.'),
-                      TextButton(
-                        onPressed: () => _select(_series),
-                        child: const Text('Tentar novamente'),
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Text(
+                    _series.origin == DataOrigin.synthetic
+                        ? 'Spot · Demonstração sintética'
+                        : 'Spot · Dados importados',
+                  ),
+                  const SizedBox(height: 8),
+                  if ([
+                    'BTCUSDT',
+                    'ETHUSDT',
+                    'SOLUSDT',
+                  ].contains(_series.key.symbol))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() => _live = true),
+                        icon: const Icon(Icons.show_chart),
+                        label: const Text('Ao vivo · 1m'),
                       ),
+                    ),
+                  if (_unavailable case final requested?)
+                    Text(
+                      'Sem dados em ${requested.label}. Escolha um intervalo disponível.',
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final option in CandleInterval.values)
+                        ChoiceChip(
+                          label: Text(option.label),
+                          selected: option == interval,
+                          tooltip:
+                              widget.series.any(
+                                (item) => item.key.interval == option,
+                              )
+                              ? null
+                              : 'Sem dados neste intervalo',
+                          onSelected:
+                              widget.series.any(
+                                (item) => item.key.interval == option,
+                              )
+                              ? (_) => _selectInterval(option)
+                              : null,
+                        ),
                     ],
-                  );
-                }
-                final data = snapshot.requireData;
-                if (data.candles.isEmpty) {
-                  return const Text(
-                    'Nenhum candle fechado disponível neste intervalo.',
-                  );
-                }
-                final last = data.candles.last;
-                final end = last.openTimeMs + data.step;
-                final old =
-                    data.cutoff.millisecondsSinceEpoch - end >= data.step * 2;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      formatValue(last.close),
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    Text(
-                      '${old ? 'Histórico antigo · ' : ''}Último fechamento '
-                      '· ${formatUtc(end)}',
-                    ),
-                    Text(
-                      'Corte da análise · ${formatUtc(data.cutoff.millisecondsSinceEpoch)}',
-                    ),
-                    const SizedBox(height: 12),
-                    AnalysisChart(key: ObjectKey(data), data: data),
-                    Text(
-                      'Panorama técnico',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    DiagnosisCard(data: data),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (sources.length > 1)
+                    DropdownButtonFormField<int>(
+                      key: ValueKey(_series.id),
+                      initialValue: _series.id,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Fonte local',
+                      ),
+                      items: [
+                        for (final source in sources)
+                          DropdownMenuItem(
+                            value: source.id,
+                            child: Text(
+                              source.sourceLabel,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) {
+                        if (id != null && id != _series.id) {
+                          _select(
+                            sources.firstWhere((source) => source.id == id),
+                          );
+                        }
+                      },
+                    )
+                  else
+                    Text('Fonte local: ${_series.sourceLabel}'),
+                  const SizedBox(height: 12),
+                  FutureBuilder<AnalysisData>(
+                    future: _load,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError) {
+                        return Column(
+                          children: [
+                            const Text(
+                              'Não foi possível carregar a série local.',
+                            ),
+                            TextButton(
+                              onPressed: () => _select(_series),
+                              child: const Text('Tentar novamente'),
+                            ),
+                          ],
+                        );
+                      }
+                      final data = snapshot.requireData;
+                      if (data.candles.isEmpty) {
+                        return const Text(
+                          'Nenhum candle fechado disponível neste intervalo.',
+                        );
+                      }
+                      final last = data.candles.last;
+                      final end = last.openTimeMs + data.step;
+                      final old =
+                          data.cutoff.millisecondsSinceEpoch - end >=
+                          data.step * 2;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            formatValue(last.close),
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          Text(
+                            '${old ? 'Histórico antigo · ' : ''}Último fechamento '
+                            '· ${formatUtc(end)}',
+                          ),
+                          Text(
+                            'Corte da análise · ${formatUtc(data.cutoff.millisecondsSinceEpoch)}',
+                          ),
+                          const SizedBox(height: 12),
+                          AnalysisChart(key: ObjectKey(data), data: data),
+                          Text(
+                            'Panorama técnico',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          DiagnosisCard(data: data),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
       ),
     );
   }

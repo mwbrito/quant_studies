@@ -168,7 +168,7 @@ class _LocalAssetListState extends State<LocalAssetList> {
         Wrap(
           spacing: 6,
           children: [
-            for (final interval in CandleInterval.values)
+            for (final interval in CandleInterval.standard)
               ChoiceChip(
                 label: Text(interval.label),
                 selected: interval == current.interval,
