@@ -45,25 +45,24 @@ class BinanceDownload {
         ? '1d'
         : interval.label;
     try {
-      for (var i = 0; i < days; i++) {
+      var processed = 0;
+      Future<bool> fetch(DateTime day, {required bool monthly}) async {
         if (_cancelled) throw DownloadCancelled();
-        final day = start.add(Duration(days: i));
         final stamp =
             '${day.year.toString().padLeft(4, '0')}-'
-            '${day.month.toString().padLeft(2, '0')}-'
-            '${day.day.toString().padLeft(2, '0')}';
+            '${day.month.toString().padLeft(2, '0')}'
+            '${monthly ? '' : '-${day.day.toString().padLeft(2, '0')}'}';
         final name = '$symbol-$apiInterval-$stamp';
+        final frequency = monthly ? 'monthly' : 'daily';
         final uri = baseUri.resolve(
-          '/data/spot/daily/klines/$symbol/$apiInterval/$name.zip',
+          '/data/spot/$frequency/klines/$symbol/$apiInterval/$name.zip',
         );
         final response = await (await client.getUrl(uri))
             .close()
             .timeout(const Duration(seconds: 45));
         if (response.statusCode == 404) {
           await response.drain<void>();
-          missing++;
-          onProgress(i + 1, days);
-          continue;
+          return false;
         }
         if (response.statusCode != 200) {
           throw HttpException('HTTP ${response.statusCode}', uri: uri);
@@ -87,7 +86,7 @@ class BinanceDownload {
         final parsed = const CsvCandleParser().parse(
           utf8.decode(files.single.content as List<int>),
           interval: interval,
-          cutoffUtc: end,
+          cutoffUtc: monthly ? DateTime.utc(day.year, day.month + 1) : end,
         );
         rows += parsed.dataRows;
         rejected += parsed.rejectedRows;
@@ -99,7 +98,42 @@ class BinanceDownload {
                 c.openTimeMs < end.millisecondsSinceEpoch,
           ),
         );
-        onProgress(i + 1, days);
+        return true;
+      }
+
+      void progress(int count) {
+        processed += count;
+        onProgress(processed, days);
+      }
+
+      for (var monthStart = start; monthStart.isBefore(end);) {
+        final nextMonth = DateTime.utc(monthStart.year, monthStart.month + 1);
+        final monthEnd = nextMonth.isBefore(end) ? nextMonth : end;
+        final count = monthEnd.difference(monthStart).inDays;
+        if (count >= 16 && await fetch(monthStart, monthly: true)) {
+          progress(count);
+        } else {
+          var nextDay = 0;
+          Future<void> worker() async {
+            while (nextDay < count) {
+              final day = monthStart.add(Duration(days: nextDay++));
+              if (!await fetch(day, monthly: false)) missing++;
+              if (_cancelled) throw DownloadCancelled();
+              progress(1);
+            }
+          }
+
+          try {
+            await Future.wait(
+              List.generate(count < 4 ? count : 4, (_) => worker()),
+              eagerError: true,
+            );
+          } catch (_) {
+            client.close(force: true);
+            rethrow;
+          }
+        }
+        monthStart = monthEnd;
       }
       if (_cancelled) throw DownloadCancelled();
       if (candles.isEmpty) {
@@ -116,7 +150,7 @@ class BinanceDownload {
         origin: DataOrigin.csv,
         importedAtUtc: DateTime.now().toUtc(),
         provenance:
-            'https://data.binance.vision/data/spot/daily/klines/'
+            'https://data.binance.vision/data/spot/'
             '$symbol/$apiInterval/',
       );
       final parsed = CsvParseResult(

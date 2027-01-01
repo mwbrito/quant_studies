@@ -83,7 +83,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Binance Vision · Spot · arquivos públicos diários UTC'),
+          const Text('Binance Vision · Spot · arquivos mensais e diários UTC'),
           const Text(
             'Dados sujeitos aos termos da Binance Vision, incluindo '
             'a licença CC BY-NC-SA 4.0 e restrições de uso.',
@@ -124,7 +124,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
             Text(
               saving
                   ? 'Salvando no dispositivo…'
-                  : 'Arquivos verificados: $progress de $days',
+                  : 'Dias processados: $progress de $days',
             ),
             if (!saving)
               TextButton(

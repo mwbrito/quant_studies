@@ -68,13 +68,25 @@ Após configurar o Android SDK, o APK de teste pode ser gerado por `flutter buil
 
 ## Dados e licença
 
-O botão **Dados → Baixar histórico** obtém arquivos diários Spot diretamente de
+O botão **Dados → Baixar histórico** obtém arquivos Spot diretamente de
 Binance Vision para BTCUSDT, ETHUSDT ou SOLUSDT, nos intervalos 15m, 1h, 4h e
 1D. O usuário escolhe 30, 90 ou 365 dias completos UTC, com 90 como padrão.
+Para cada mês UTC, 16 dias ou mais usam o arquivo mensal; até 15 usam
+arquivos diários, com até quatro downloads simultâneos. Se o mensal retornar
+404, o aplicativo tenta os dias selecionados individualmente. A Binance pode
+não ter publicado arquivos recentes ou não oferecer alguns dias; esses dias são
+informados como indisponíveis. Candles fora do período escolhido são descartados.
 Os arquivos são processados em memória e os candles válidos são gravados no
 SQLite em uma transação. A origem é identificada como Binance Vision Spot.
 Dias indisponíveis, duplicatas e conflitos são informados ao final. O download
 usa a biblioteca `archive` 4.8.3 (MIT).
+
+Em 31/12/2026, uma medição pontual no emulador Android API 37, com APK de
+debug, BTCUSDT em 1h e 90 dias, levou aproximadamente 10,4 segundos até o
+resultado aparecer (incluindo gravação e a latência da consulta da tela).
+Foram inseridos 1.440 candles e 720 já existiam; nenhum dia foi informado
+como indisponível. O tempo depende da rede, dos arquivos disponíveis e do
+dispositivo e não representa uma comparação controlada com a versão anterior.
 
 Os dados e derivados estão sujeitos aos termos da Binance Vision, versão 1.1
 de 21/12/2026, incluindo CC BY-NC-SA 4.0 e as restrições e permissões adicionais

@@ -26,6 +26,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **Aprimoramento após M6.** Nome Android alterado para Crypto Lab, ícone baseado na imagem fornecida e download sob demanda de arquivos diários Spot da Binance Vision. Os candles são gravados no SQLite. A avaliação sintética de SQLite e Parquet está descrita no README e pode ser repetida com `tools/storage_benchmark.py`.
 
+**Otimização do download.** Meses com pelo menos 16 dias selecionados usam arquivo mensal; os demais e o fallback de mensal ausente usam até quatro downloads diários simultâneos. A disponibilidade depende da publicação pela Binance Vision.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.
