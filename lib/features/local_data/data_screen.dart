@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/import/csv_candle_parser.dart';
+import '../../data/download/quick_options.dart';
 import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
 import 'download_screen.dart';
@@ -22,10 +23,12 @@ class DataScreen extends StatefulWidget {
   const DataScreen({
     required this.repository,
     this.pickCsv = _pickLocalFile,
+    this.quickOptions,
     super.key,
   });
 
   final MarketDataStore repository;
+  final QuickOptions? quickOptions;
   final Future<PickedCsv?> Function() pickCsv;
 
   @override
@@ -408,6 +411,7 @@ class _DataScreenState extends State<DataScreen> {
                                 MaterialPageRoute<void>(
                                   builder: (_) => DownloadScreen(
                                     repository: widget.repository,
+                                    quickOptions: widget.quickOptions,
                                   ),
                                 ),
                               );

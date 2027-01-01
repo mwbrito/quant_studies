@@ -69,7 +69,7 @@ Após configurar o Android SDK, o APK de teste pode ser gerado por `flutter buil
 ## Dados e licença
 
 O botão **Dados → Baixar histórico** obtém arquivos Spot diretamente de
-Binance Vision para BTCUSDT, ETHUSDT ou SOLUSDT, nos intervalos 15m, 1h, 4h e
+Binance Vision para pares Spot ativos, nos intervalos 15m, 1h, 4h e
 1D. O usuário escolhe 30, 90 ou 365 dias completos UTC, com 90 como padrão.
 Para cada mês UTC, 16 dias ou mais usam o arquivo mensal; até 15 usam
 arquivos diários, com até quatro downloads simultâneos. Se o mensal retornar
@@ -102,7 +102,9 @@ para regravar o Parquet. São medições pontuais em cache quente. O ensaio não
 mede consumo de memória nem desempenho Android. O SQLite permanece como
 armazenamento do aplicativo.
 
-Usar a Binance Vision apenas dentro dos usos autorizados. O APK compartilhado não deve trazer bases reais, dados derivados específicos ou sinais pré-calculados da Binance; os amigos importam fontes para as quais têm autorização. Não pressupor que gratuidade permite redistribuição. A versão inicial não consulta APIs da Binance nem contém dados reais. Ver termos: https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md e https://data.binance.vision/faq.pdf (consultados na definição do projeto, versão datada de 21/12/2026). Confirmar novamente antes de distribuição comercial ou inclusão de dados de terceiros.
+Usar a Binance Vision apenas dentro dos usos autorizados. O APK compartilhado não deve trazer bases reais, dados derivados específicos ou sinais pré-calculados da Binance; os amigos importam fontes para as quais têm autorização. Não pressupor que gratuidade permite redistribuição. Ver termos: https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md e https://data.binance.vision/faq.pdf (consultados na definição do projeto, versão datada de 21/12/2026). Confirmar novamente antes de distribuição comercial ou inclusão de dados de terceiros.
+
+Na abertura, o app carrega as opções rápidas salvas e, após sete dias desde a última atualização bem-sucedida, consulta em segundo plano os até dez pares USDT Spot ativos de maior volume em USDT nas 24 horas anteriores. Sem lista salva, oferece BTCUSDT, ETHUSDT e SOLUSDT. Sem rede, mantém a lista anterior e tenta novamente na próxima abertura. O campo aceita um ativo ou par completo; antes do download e do modo ao vivo, a API pública valida se o par existe, está ativo e aceita Spot. A validação exige conexão; séries já armazenadas continuam disponíveis offline. O ranking é uma sugestão da Binance Spot, não uma classificação geral de liquidez. A migração SQLite para a versão 3 preserva as séries e preferências existentes; não há dependências novas.
 
 ## Decisões
 
@@ -116,7 +118,7 @@ Defaults do M1: demonstração com 500 candles em cada combinação dos 3 símbo
 
 Com o ambiente Android configurado, rode `flutter run`. Abra **Dados**, carregue a demonstração sintética e selecione **Mercado → BTCUSDT**. Troque de intervalo, experimente uma sobreposição e um painel, aproxime com dois dedos, arraste para consultar um período anterior e toque em um candle para inspecionar OHLCV e os indicadores.
 
-Para acompanhar BTCUSDT, ETHUSDT ou SOLUSDT em 1 minuto, abra a análise e
+Para acompanhar um par Spot válido em 1 minuto, abra a análise e
 toque em **Ao vivo · 1m**. O aplicativo busca até 24 horas de candles fechados
 pela API pública da Binance Spot e acompanha o candle em formação enquanto a
 tela está aberta. O candle aberto é provisório; indicadores e diagnóstico usam

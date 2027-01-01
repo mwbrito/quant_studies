@@ -30,6 +30,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **Análise intraday ao vivo.** A análise permite iniciar manualmente candles Spot de 1 minuto, com histórico recente da API e atualizações enquanto a tela está ativa. O candle em formação não entra nos indicadores. No emulador Android, foram observados a conexão, o candle em formação e o estado desconectado após desligar. A validação no celular físico, a medição de bateria e dados e a opção de rede não tarifada ficam pendentes.
 
+**Opções rápidas Spot.** Catálogo de até dez pares USDT ativos ordenados pelo volume negociado nas últimas 24 horas, atualizado em segundo plano a cada sete dias após sucesso e persistido no SQLite versão 3. Na ausência de conexão, preserva a lista e tenta na próxima abertura. Download e modo ao vivo validam o par na API pública; dados locais permanecem acessíveis offline.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

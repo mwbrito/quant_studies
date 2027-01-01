@@ -116,19 +116,14 @@ class _AssetAnalysisScreenState extends State<AssetAnalysisScreen> {
                         : 'Spot · Dados importados',
                   ),
                   const SizedBox(height: 8),
-                  if ([
-                    'BTCUSDT',
-                    'ETHUSDT',
-                    'SOLUSDT',
-                  ].contains(_series.key.symbol))
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () => setState(() => _live = true),
-                        icon: const Icon(Icons.show_chart),
-                        label: const Text('Ao vivo · 1m'),
-                      ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(() => _live = true),
+                      icon: const Icon(Icons.show_chart),
+                      label: const Text('Ao vivo · 1m'),
                     ),
+                  ),
                   if (_unavailable case final requested?)
                     Text(
                       'Sem dados em ${requested.label}. Escolha um intervalo disponível.',

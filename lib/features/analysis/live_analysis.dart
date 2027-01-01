@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/download/live_candles.dart';
+import '../../data/download/quick_options.dart';
 import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
 import 'analysis_chart.dart';
@@ -51,6 +52,8 @@ class _LiveAnalysisState extends State<LiveAnalysis>
       _updated = null;
     });
     try {
+      await BinanceCatalog().validate(widget.symbol, appendUsdt: false);
+      if (!mounted || generation != _generation) return;
       await session.start(
         symbol: widget.symbol,
         onUpdate: (history, open, updated) {

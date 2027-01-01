@@ -18,9 +18,10 @@ class LocalDatabase {
     final opened = await factory.openDatabase(
       path,
       options: sqflite.OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onUpgrade: (database, oldVersion, _) async {
           if (oldVersion < 2) await _createPreferences(database);
+          if (oldVersion < 3) await _createQuickOptions(database);
         },
         onConfigure: (database) async {
           await database.execute('PRAGMA foreign_keys = ON');
@@ -78,6 +79,7 @@ class LocalDatabase {
             )
           ''');
           await _createPreferences(database);
+          await _createQuickOptions(database);
         },
       ),
     );
@@ -103,6 +105,12 @@ class LocalDatabase {
       )
     ''');
     await database.insert('market_preferences', {'id': 1});
+  }
+
+  Future<void> _createQuickOptions(sqflite.Database database) async {
+    await database.execute(
+      'CREATE TABLE quick_options (id INTEGER PRIMARY KEY CHECK (id = 1), symbols TEXT NOT NULL, updated_at_utc INTEGER NOT NULL)',
+    );
   }
 
   static Future<LocalDatabase> openMobile() async {

@@ -1,19 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/download/binance_download.dart';
+import '../../data/download/quick_options.dart';
 import '../../data/repositories/market_data_repository.dart';
 import '../../domain/models/market_data.dart';
 
 class DownloadScreen extends StatefulWidget {
-  const DownloadScreen({required this.repository, super.key});
+  const DownloadScreen({
+    required this.repository,
+    this.quickOptions,
+    super.key,
+  });
   final MarketDataStore repository;
+  final QuickOptions? quickOptions;
 
   @override
   State<DownloadScreen> createState() => _DownloadScreenState();
 }
 
 class _DownloadScreenState extends State<DownloadScreen> {
-  String symbol = 'BTCUSDT';
+  final symbol = TextEditingController(text: 'BTCUSDT');
+  bool validating = false;
   CandleInterval interval = CandleInterval.oneHour;
   int days = 90;
   int progress = 0;
@@ -32,8 +39,15 @@ class _DownloadScreenState extends State<DownloadScreen> {
       message = null;
     });
     try {
+      setState(() => validating = true);
+      final normalized = await BinanceCatalog().validate(symbol.text);
+      if (!mounted) return;
+      setState(() {
+        validating = false;
+        symbol.text = normalized;
+      });
       final result = await task.run(
-        symbol: symbol,
+        symbol: normalized,
         interval: interval,
         days: days,
         onProgress: (done, total) {
@@ -63,6 +77,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       if (mounted) {
         setState(() {
           busy = false;
+          validating = false;
           saving = false;
         });
       }
@@ -72,6 +87,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
   @override
   void dispose() {
     download?.cancel();
+    symbol.dispose();
     super.dispose();
   }
 
@@ -89,14 +105,30 @@ class _DownloadScreenState extends State<DownloadScreen> {
             'a licença CC BY-NC-SA 4.0 e restrições de uso.',
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: symbol,
-            decoration: const InputDecoration(labelText: 'Criptoativo'),
-            items: [
-              for (final value in ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
-                DropdownMenuItem(value: value, child: Text(value)),
-            ],
-            onChanged: busy ? null : (value) => setState(() => symbol = value!),
+          TextField(
+            controller: symbol,
+            enabled: !busy,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Buscar ativo ou par (ex.: SOL ou SOLUSDT)',
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('Opções rápidas'),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: widget.quickOptions ?? QuickOptions.fallback,
+            builder: (context, options, _) => Wrap(
+              spacing: 8,
+              children: [
+                for (final option in options)
+                  ActionChip(
+                    label: Text(option),
+                    onPressed: busy
+                        ? null
+                        : () => setState(() => symbol.text = option),
+                  ),
+              ],
+            ),
           ),
           DropdownButtonFormField<CandleInterval>(
             initialValue: interval,
@@ -122,7 +154,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
           if (busy) ...[
             LinearProgressIndicator(value: progress / days),
             Text(
-              saving
+              validating
+                  ? 'Validando par Spot…'
+                  : saving
                   ? 'Salvando no dispositivo…'
                   : 'Dias processados: $progress de $days',
             ),

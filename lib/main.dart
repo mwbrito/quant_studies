@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/db/local_database.dart';
+import 'data/download/quick_options.dart';
 import 'data/repositories/market_data_repository.dart';
 import 'domain/models/market_preferences.dart';
 import 'features/analysis/local_asset_list.dart';
@@ -9,14 +10,24 @@ import 'features/local_data/data_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final repository = MarketDataRepository(await LocalDatabase.openMobile());
-  runApp(CryptoIndicatorLabApp(repository: repository));
+  final database = await LocalDatabase.openMobile();
+  final repository = MarketDataRepository(database);
+  final quickOptions = QuickOptions(database);
+  quickOptions.initialize();
+  runApp(
+    CryptoIndicatorLabApp(repository: repository, quickOptions: quickOptions),
+  );
 }
 
 class CryptoIndicatorLabApp extends StatelessWidget {
-  const CryptoIndicatorLabApp({required this.repository, super.key});
+  const CryptoIndicatorLabApp({
+    required this.repository,
+    this.quickOptions,
+    super.key,
+  });
 
   final MarketDataStore repository;
+  final QuickOptions? quickOptions;
 
   @override
   Widget build(BuildContext context) {
@@ -41,15 +52,20 @@ class CryptoIndicatorLabApp extends StatelessWidget {
         scaffoldBackgroundColor: background,
         useMaterial3: true,
       ),
-      home: MainNavigation(repository: repository),
+      home: MainNavigation(repository: repository, quickOptions: quickOptions),
     );
   }
 }
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({required this.repository, super.key});
+  const MainNavigation({
+    required this.repository,
+    this.quickOptions,
+    super.key,
+  });
 
   final MarketDataStore repository;
+  final QuickOptions? quickOptions;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -79,7 +95,10 @@ class _MainNavigationState extends State<MainNavigation> {
           preferences: _analysisPreferences,
           openData: () => setState(() => _selectedIndex = 3),
         ),
-        3 => DataScreen(repository: widget.repository),
+        3 => DataScreen(
+          repository: widget.repository,
+          quickOptions: widget.quickOptions,
+        ),
         _ => const IndicatorCatalogScreen(),
       },
       bottomNavigationBar: NavigationBar(
