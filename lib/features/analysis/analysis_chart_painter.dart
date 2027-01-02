@@ -67,8 +67,13 @@ class AnalysisChartPainter extends CustomPainter {
     }
     final windowStart = data.candles.first.openTimeMs + start * data.step;
     final windowEnd = windowStart + count * data.step;
-    for (final group in groups) {
-      if (group.endMs <= windowStart || group.startMs >= windowEnd) continue;
+    final firstGroup = firstGroupEndingAfter(groups, windowStart);
+    var endGroup = firstGroup;
+    while (endGroup < groups.length && groups[endGroup].startMs < windowEnd) {
+      endGroup++;
+    }
+    for (var groupIndex = firstGroup; groupIndex < endGroup; groupIndex++) {
+      final group = groups[groupIndex];
       final candle = group.candle;
       if (candle == null) continue;
       price
@@ -121,10 +126,7 @@ class AnalysisChartPainter extends CustomPainter {
         width / timeLabels - 3,
       );
     }
-    if (first == end &&
-        !groups.any(
-          (group) => group.endMs > windowStart && group.startMs < windowEnd,
-        )) {
+    if (first == end && firstGroup == endGroup) {
       _label(
         canvas,
         'Sem candles neste trecho',
@@ -137,8 +139,8 @@ class AnalysisChartPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, width, height));
-    for (final group in groups) {
-      if (group.endMs <= windowStart || group.startMs >= windowEnd) continue;
+    for (var groupIndex = firstGroup; groupIndex < endGroup; groupIndex++) {
+      final group = groups[groupIndex];
       final left = (group.startMs - windowStart) / (count * data.step) * width;
       final right = (group.endMs - windowStart) / (count * data.step) * width;
       final center = (left + right) / 2;
@@ -185,11 +187,8 @@ class AnalysisChartPainter extends CustomPainter {
         );
       }
     }
-    final bodyWidth = slotWidth * 0.62;
-    for (var i = first; i < end; i++) {
-      final center = x(i);
-      final histogram = data.points[i].macd?.histogram;
-      if (panel == IndicatorPanel.macd && histogram != null) {
+    if (panel == IndicatorPanel.macd) {
+      void drawHistogram(double center, double histogram, double bodyWidth) {
         final zero = panelY(0);
         final value = panelY(histogram);
         ink.color = (histogram >= 0 ? chartMint : chartRed).withValues(
@@ -204,6 +203,35 @@ class AnalysisChartPainter extends CustomPainter {
           ),
           ink,
         );
+      }
+
+      if (slotWidth >= 1) {
+        for (var i = first; i < end; i++) {
+          final histogram = data.points[i].macd?.histogram;
+          if (histogram != null) {
+            drawHistogram(x(i), histogram, slotWidth * 0.62);
+          }
+        }
+      } else {
+        final pixels = <int, (double, double)>{};
+        for (var i = first; i < end; i++) {
+          final histogram = data.points[i].macd?.histogram;
+          if (histogram == null) continue;
+          final pixel = x(i).floor();
+          final old = pixels[pixel] ?? (0.0, 0.0);
+          pixels[pixel] = (
+            math.min(old.$1, histogram),
+            math.max(old.$2, histogram),
+          );
+        }
+        for (final entry in pixels.entries) {
+          if (entry.value.$1 < 0) {
+            drawHistogram(entry.key + 0.5, entry.value.$1, 1);
+          }
+          if (entry.value.$2 > 0) {
+            drawHistogram(entry.key + 0.5, entry.value.$2, 1);
+          }
+        }
       }
     }
     for (final line in overlayLines) {
@@ -271,32 +299,69 @@ class AnalysisChartPainter extends CustomPainter {
     final ink = Paint()
       ..strokeWidth = 1.5
       ..color = line.color;
+    final bucket = <(int, double)>[];
+    int? bucketPixel;
+    int? previousIndex;
+    bool? previousApproximation;
+    void flush() {
+      if (bucket.isEmpty) return;
+      final ordered = <int, double>{
+        for (final entry in bucket) entry.$1: entry.$2,
+      }.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+      ink.color = previousApproximation == true ? chartGold : line.color;
+      for (final entry in ordered) {
+        final current = Offset(x(entry.key), y(entry.value));
+        if (previous == null) {
+          canvas.drawCircle(current, 1.5, ink);
+        } else {
+          canvas.drawLine(previous!, current, ink);
+        }
+        previous = current;
+      }
+      bucket.clear();
+      bucketPixel = null;
+    }
+
     for (var i = first; i < end; i++) {
       final value = line.value(data.points[i]);
       if (value == null || !value.isFinite) {
+        flush();
         previous = null;
+        previousIndex = null;
+        previousApproximation = null;
         continue;
       }
-      final current = Offset(x(i), y(value));
       final approximation = vwap && data.points[i].vwap!.approximate;
-      ink.color = approximation ? chartGold : line.color;
       final time = data.candles[i].openTimeMs;
       final sameSession =
           !vwap ||
-          (i > first &&
+          (previousIndex != null &&
               time ~/ Duration.millisecondsPerDay ==
-                  data.candles[i - 1].openTimeMs ~/
+                  data.candles[previousIndex].openTimeMs ~/
                       Duration.millisecondsPerDay &&
-              data.points[i - 1].vwap?.approximate == approximation);
-      if (previous != null &&
-          data.slot(i) == data.slot(i - 1) + 1 &&
-          sameSession) {
-        canvas.drawLine(previous, current, ink);
-      } else {
-        canvas.drawCircle(current, 1.5, ink);
+              previousApproximation == approximation);
+      if (previousIndex != null &&
+          (data.slot(i) != data.slot(previousIndex) + 1 || !sameSession)) {
+        flush();
+        previous = null;
       }
-      previous = current;
+      final pixel = x(i).floor();
+      if (bucketPixel != null && pixel != bucketPixel) flush();
+      bucketPixel = pixel;
+      previousApproximation = approximation;
+      if (bucket.isEmpty) {
+        bucket.add((i, value));
+        bucket.add((i, value));
+        bucket.add((i, value));
+        bucket.add((i, value));
+      } else {
+        if (value < bucket[1].$2) bucket[1] = (i, value);
+        if (value > bucket[2].$2) bucket[2] = (i, value);
+        bucket[3] = (i, value);
+      }
+      previousIndex = i;
     }
+    flush();
   }
 
   void _grid(

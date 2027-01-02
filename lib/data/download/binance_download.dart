@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 
@@ -8,6 +9,33 @@ import '../import/csv_candle_parser.dart';
 import '../repositories/market_data_repository.dart';
 
 class DownloadCancelled implements Exception {}
+
+CsvParseResult _parseArchive(
+  List<int> bytes,
+  String name,
+  CandleInterval interval,
+  DateTime cutoff,
+) {
+  final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+  final files = archive.files.where((file) => file.isFile).toList();
+  if (files.length != 1 ||
+      files.single.name != '$name.csv' ||
+      files.single.size > 40 * 1024 * 1024) {
+    throw const FormatException('Arquivo ZIP inesperado.');
+  }
+  return const CsvCandleParser().parse(
+    utf8.decode(files.single.content as List<int>),
+    interval: interval,
+    cutoffUtc: cutoff,
+  );
+}
+
+Future<CsvParseResult> _parseArchiveInIsolate(
+  List<int> bytes,
+  String name,
+  CandleInterval interval,
+  DateTime cutoff,
+) => Isolate.run(() => _parseArchive(bytes, name, interval, cutoff));
 
 class BinanceDownload {
   BinanceDownload(this.repository, {Uri? baseUri})
@@ -76,18 +104,11 @@ class BinanceDownload {
             throw const FormatException('Arquivo excede o limite de 20 MB.');
           }
         }
-        final archive = ZipDecoder().decodeBytes(bytes, verify: true);
-        final files = archive.files.where((file) => file.isFile).toList();
-        if (files.length != 1 ||
-            files.single.name != '$name.csv' ||
-            files.single.size > 40 * 1024 * 1024) {
-          throw const FormatException('Arquivo ZIP inesperado.');
-        }
-        final parsed = const CsvCandleParser().parse(
-          utf8.decode(files.single.content as List<int>),
-          interval: interval,
-          cutoffUtc: monthly ? DateTime.utc(day.year, day.month + 1) : end,
-        );
+        final cutoff = monthly ? DateTime.utc(day.year, day.month + 1) : end;
+        final parsed = monthly || bytes.length >= 65536
+            ? await _parseArchiveInIsolate(bytes, name, interval, cutoff)
+            : _parseArchive(bytes, name, interval, cutoff);
+        if (_cancelled) throw DownloadCancelled();
         rows += parsed.dataRows;
         rejected += parsed.rejectedRows;
         fileDuplicates += parsed.duplicatesInFile;

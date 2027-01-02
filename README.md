@@ -56,6 +56,7 @@ O APK gerado fica em `build/app/outputs/flutter-apk/app-debug.apk`. Uma distribu
 - [Arquitetura](ARCHITECTURE.md) — camadas, armazenamento e formato de importação.
 - [Indicadores](INDICATORS.md) — fórmulas, convenções e diagnóstico.
 - [Roadmap](ROADMAP.md) — etapas e histórico de entregas.
+- [Desempenho](tools/PERFORMANCE.md) — medições sintéticas e decisões de otimização.
 - [Referência histórica](REFERENCIA_HISTORICA.md) — decisões, medições, configuração local e validações anteriormente registradas no README.
 - [Referências visuais](design/README.md) e [guias de indicadores](reference/) — materiais de apoio ao projeto.
 - [Instruções de desenvolvimento](AGENTS.md) — orientações para agentes que trabalham no repositório.

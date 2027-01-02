@@ -238,6 +238,16 @@ class LiveCandles {
   }
 
   Future<void> _save(MarketSeries series, List<Candle> candles) async {
+    final recentStore = store;
+    if (recentStore is RecentCandleStore) {
+      if (!_stopped) {
+        await (recentStore as RecentCandleStore).saveLiveCandles(
+          series,
+          candles,
+        );
+      }
+      return;
+    }
     final parsed = CsvParseResult(
       candles: candles,
       sourceFormat: 'Binance Spot · API',
@@ -253,6 +263,13 @@ class LiveCandles {
   }
 
   Future<List<Candle>> _read(MarketSeries series) async {
+    final recentStore = store;
+    if (recentStore is RecentCandleStore) {
+      return (recentStore as RecentCandleStore).getRecentCandles(
+        series.key,
+        1440,
+      );
+    }
     final summaries = await store.getSeriesSummaries();
     final summary = summaries.firstWhere(
       (s) =>

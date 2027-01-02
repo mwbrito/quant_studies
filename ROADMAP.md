@@ -34,6 +34,8 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **Zoom adaptativo.** O gráfico permite mostrar todo o histórico e agrupa candles em 1h, 4h, dia, semana UTC iniciada na segunda-feira ou mês de calendário conforme o espaço disponível. O agrupamento é visual, sem persistência; períodos incompletos ficam indisponíveis, e grupos com candle em formação são provisórios. Os indicadores permanecem na série original. Não foram acrescentadas dependências.
 
+**Desempenho.** Consultas e gravação ao vivo limitam as leituras necessárias, Mercado usa cálculos de tendência e cache, linhas são construídas sob demanda e o gráfico reduz o desenho em telas densas. Arquivos maiores são processados em isolate. O reaproveitamento incremental de indicadores é limitado a segmentos separados por lacuna; a consulta geral de resumos permaneceu inalterada após medição pontual. Critérios e resultados estão em [tools/PERFORMANCE.md](tools/PERFORMANCE.md); medições Android permanecem pendentes.
+
 ## M0 detalhado
 
 1. Ler documentação e confirmar `git --version`, `flutter --version`, `flutter doctor -v`, `flutter devices` (se disponíveis). Se ferramenta faltar, registrar e orientar, não instalar às escondidas.

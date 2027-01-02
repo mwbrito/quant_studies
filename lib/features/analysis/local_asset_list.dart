@@ -35,7 +35,14 @@ class _LocalAssetListState extends State<LocalAssetList> {
   late Future<List<MarketSnapshot>> _load = _reload();
   MarketPreferences _settings = const MarketPreferences();
   String _query = '';
+  final _searchController = TextEditingController();
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<List<MarketSnapshot>> _reload() async {
     final settings = await widget.store.getMarketPreferences();
@@ -87,7 +94,7 @@ class _LocalAssetListState extends State<LocalAssetList> {
           store: widget.store,
           series: row.series,
           initial: row.selected,
-          initialData: row.data,
+          initialData: widget.isMarket ? null : row.data,
           unavailableInterval: row.data == null
               ? _settings.filters.interval
               : null,
@@ -105,48 +112,57 @@ class _LocalAssetListState extends State<LocalAssetList> {
   Widget build(BuildContext context) {
     return FutureBuilder<List<MarketSnapshot>>(
       future: _load,
-      builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(widget.title, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 10),
-          if (widget.isMarket)
-            _marketFilters(snapshot.connectionState != ConnectionState.done),
-          if (snapshot.connectionState != ConnectionState.done)
-            const Center(child: CircularProgressIndicator())
-          else if (snapshot.hasError) ...[
-            const Text('Não foi possível consultar os ativos locais.'),
-            TextButton(
-              onPressed: _refresh,
-              child: const Text('Tentar novamente'),
+      builder: (context, snapshot) {
+        if (widget.isMarket &&
+            snapshot.connectionState == ConnectionState.done &&
+            !snapshot.hasError &&
+            snapshot.requireData.isNotEmpty) {
+          return _marketList(snapshot.requireData);
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              widget.title,
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
-          ] else if (snapshot.requireData.isEmpty) ...[
-            const Text(
-              'Carregue a demonstração ou importe um CSV para analisar um ativo.',
-            ),
-            Wrap(
-              spacing: 10,
-              children: [
-                FilledButton(
-                  onPressed: widget.openData,
-                  child: const Text('Abrir Dados'),
-                ),
-                OutlinedButton(
-                  onPressed: _saving
-                      ? null
-                      : () => _save(() async {
-                          await widget.store.loadDemoData();
-                        }, reload: true),
-                  child: const Text('Carregar demonstração'),
-                ),
-              ],
-            ),
-          ] else if (widget.isMarket)
-            ..._market(snapshot.requireData)
-          else
-            ..._home(snapshot.requireData),
-        ],
-      ),
+            const SizedBox(height: 10),
+            if (widget.isMarket)
+              _marketFilters(snapshot.connectionState != ConnectionState.done),
+            if (snapshot.connectionState != ConnectionState.done)
+              const Center(child: CircularProgressIndicator())
+            else if (snapshot.hasError) ...[
+              const Text('Não foi possível consultar os ativos locais.'),
+              TextButton(
+                onPressed: _refresh,
+                child: const Text('Tentar novamente'),
+              ),
+            ] else if (snapshot.requireData.isEmpty) ...[
+              const Text(
+                'Carregue a demonstração ou importe um CSV para analisar um ativo.',
+              ),
+              Wrap(
+                spacing: 10,
+                children: [
+                  FilledButton(
+                    onPressed: widget.openData,
+                    child: const Text('Abrir Dados'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () => _save(() async {
+                            await widget.store.loadDemoData();
+                          }, reload: true),
+                    child: const Text('Carregar demonstração'),
+                  ),
+                ],
+              ),
+            ] else if (!widget.isMarket)
+              ..._home(snapshot.requireData),
+          ],
+        );
+      },
     );
   }
 
@@ -157,6 +173,7 @@ class _LocalAssetListState extends State<LocalAssetList> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
+          controller: _searchController,
           decoration: const InputDecoration(
             labelText: 'Buscar ativo',
             prefixIcon: Icon(Icons.search),
@@ -207,7 +224,7 @@ class _LocalAssetListState extends State<LocalAssetList> {
     );
   }
 
-  List<Widget> _market(List<MarketSnapshot> rows) {
+  Widget _marketList(List<MarketSnapshot> rows) {
     final shown = rows
         .where(
           (row) =>
@@ -220,7 +237,10 @@ class _LocalAssetListState extends State<LocalAssetList> {
     for (final row in shown) {
       counts.update(row.trend, (count) => count + 1);
     }
-    return [
+    final header = <Widget>[
+      Text(widget.title, style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 10),
+      _marketFilters(false),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -237,8 +257,14 @@ class _LocalAssetListState extends State<LocalAssetList> {
       ),
       if (shown.isEmpty)
         const Text('Nenhum ativo com os filtros selecionados.'),
-      for (final row in shown) _row(row),
     ];
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: header.length + shown.length,
+      itemBuilder: (context, index) => index < header.length
+          ? header[index]
+          : _row(shown[index - header.length]),
+    );
   }
 
   List<Widget> _home(List<MarketSnapshot> rows) {

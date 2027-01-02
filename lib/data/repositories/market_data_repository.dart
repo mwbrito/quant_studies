@@ -75,10 +75,30 @@ abstract interface class MarketDataStore {
   Future<void> deleteAllDemoData();
 }
 
-class MarketDataRepository implements MarketDataStore {
+abstract interface class RecentCandleStore {
+  Future<List<Candle>> getRecentCandles(SeriesKey key, int limit);
+  Future<void> saveLiveCandles(MarketSeries series, List<Candle> candles);
+}
+
+abstract interface class SeriesVersionStore {
+  int seriesVersion(int id);
+}
+
+class _Versions {
+  int epoch = 0;
+  final values = <int, int>{};
+}
+
+class MarketDataRepository
+    implements MarketDataStore, RecentCandleStore, SeriesVersionStore {
   const MarketDataRepository(this.localDatabase);
 
   final LocalDatabase localDatabase;
+  static final _versions = Expando<_Versions>();
+  _Versions get _versionState => _versions[localDatabase] ??= _Versions();
+  @override
+  int seriesVersion(int id) =>
+      _versionState.epoch + (_versionState.values[id] ?? 0);
 
   @override
   Future<MarketPreferences> getMarketPreferences() async {
@@ -201,6 +221,41 @@ class MarketDataRepository implements MarketDataStore {
   }
 
   @override
+  Future<List<Candle>> getRecentCandles(SeriesKey key, int limit) async {
+    if (limit <= 0) return const [];
+    final database = await localDatabase.database;
+    final series = await _findSeries(database, key);
+    if (series == null) return const [];
+    final rows = await database.query(
+      'candles',
+      where: 'series_id = ?',
+      whereArgs: [series['id']],
+      orderBy: 'open_time_ms DESC',
+      limit: limit,
+    );
+    return rows.reversed.map(_candleFromRow).toList(growable: false);
+  }
+
+  @override
+  Future<void> saveLiveCandles(
+    MarketSeries series,
+    List<Candle> candles,
+  ) async {
+    await commitImport(
+      ImportPreview(
+        series: series,
+        sourceFormat: 'Binance Spot · API',
+        candles: candles,
+        dataRows: candles.length,
+        duplicateCount: 0,
+        rejectedCount: 0,
+        gapCount: 0,
+        errors: const [],
+      ),
+    );
+  }
+
+  @override
   Future<List<ImportRun>> getImportRuns(int seriesId) async {
     final database = await localDatabase.database;
     final rows = await database.query(
@@ -240,7 +295,11 @@ class MarketDataRepository implements MarketDataStore {
     final existingSeries = await _findSeries(database, series.key);
     final existing = existingSeries == null
         ? <int, Candle>{}
-        : await _readCandleMap(database, existingSeries['id']! as int);
+        : await _readCandleMap(
+            database,
+            existingSeries['id']! as int,
+            candidates: parsed.candles,
+          );
     var duplicateCount = parsed.duplicatesInFile;
     var conflictCount = 0;
     final accepted = <Candle>[];
@@ -269,9 +328,13 @@ class MarketDataRepository implements MarketDataStore {
   @override
   Future<ImportCommitResult> commitImport(ImportPreview preview) async {
     final database = await localDatabase.database;
-    return database.transaction((transaction) async {
+    final result = await database.transaction((transaction) async {
       final seriesId = await _getOrCreateSeries(transaction, preview.series);
-      final existing = await _readCandleMap(transaction, seriesId);
+      final existing = await _readCandleMap(
+        transaction,
+        seriesId,
+        candidates: preview.candles,
+      );
       var duplicates = preview.duplicateCount;
       var conflicts = 0;
       var inserted = 0;
@@ -310,19 +373,27 @@ class MarketDataRepository implements MarketDataStore {
         'first_open_time_ms': preview.firstOpenTimeMs,
         'last_open_time_ms': preview.lastOpenTimeMs,
       });
-      return ImportCommitResult(
-        inserted: inserted,
-        duplicates: duplicates,
-        conflicts: conflicts,
+      return (
+        seriesId,
+        ImportCommitResult(
+          inserted: inserted,
+          duplicates: duplicates,
+          conflicts: conflicts,
+        ),
       );
     });
+    if (result.$2.inserted > 0) {
+      final id = result.$1;
+      _versionState.values[id] = (_versionState.values[id] ?? 0) + 1;
+    }
+    return result.$2;
   }
 
   @override
   Future<int> loadDemoData() async {
     final generated = const DemoDataGenerator().generateAll();
     final database = await localDatabase.database;
-    return database.transaction((transaction) async {
+    final inserted = await database.transaction((transaction) async {
       var inserted = 0;
       final batch = transaction.batch();
       for (final data in generated) {
@@ -337,18 +408,22 @@ class MarketDataRepository implements MarketDataStore {
       await batch.commit(noResult: true);
       return inserted;
     });
+    if (inserted > 0) _versionState.epoch++;
+    return inserted;
   }
 
   @override
   Future<void> deleteSeries(int seriesId) async {
     final database = await localDatabase.database;
     await database.delete('series', where: 'id = ?', whereArgs: [seriesId]);
+    _versionState.epoch++;
   }
 
   @override
   Future<void> deleteAllDemoData() async {
     final database = await localDatabase.database;
     await database.delete('series', where: "origin = 'synthetic'");
+    _versionState.epoch++;
   }
 
   Future<int> _getOrCreateSeries(
@@ -389,12 +464,26 @@ class MarketDataRepository implements MarketDataStore {
 
   Future<Map<int, Candle>> _readCandleMap(
     DatabaseExecutor database,
-    int seriesId,
-  ) async {
+    int seriesId, {
+    List<Candle>? candidates,
+  }) async {
+    if (candidates != null && candidates.isEmpty) return {};
+    int? first;
+    int? last;
+    if (candidates != null) {
+      first = candidates.first.openTimeMs;
+      last = first;
+      for (final candle in candidates) {
+        if (candle.openTimeMs < first!) first = candle.openTimeMs;
+        if (candle.openTimeMs > last!) last = candle.openTimeMs;
+      }
+    }
     final rows = await database.query(
       'candles',
-      where: 'series_id = ?',
-      whereArgs: [seriesId],
+      where: candidates == null
+          ? 'series_id = ?'
+          : 'series_id = ? AND open_time_ms BETWEEN ? AND ?',
+      whereArgs: candidates == null ? [seriesId] : [seriesId, first, last],
     );
     return {
       for (final row in rows)

@@ -78,10 +78,11 @@ List<ChartGroup> aggregateChart(
   AnalysisData data,
   ChartResolution resolution, {
   int? openTimeMs,
+  int startIndex = 0,
 }) {
   final candles = data.candles;
   final groups = <ChartGroup>[];
-  var first = 0;
+  var first = startIndex;
   while (first < candles.length) {
     final start = resolution.startOf(candles[first].openTimeMs, data.step);
     final end = resolution.endOf(start, data.step);
@@ -140,6 +141,11 @@ List<ChartGroup> aggregateChart(
 }
 
 ChartGroup? groupAt(List<ChartGroup> groups, int timeMs) {
+  final index = groupIndexAt(groups, timeMs);
+  return index < 0 ? null : groups[index];
+}
+
+int groupIndexAt(List<ChartGroup> groups, int timeMs) {
   var left = 0;
   var right = groups.length;
   while (left < right) {
@@ -150,7 +156,21 @@ ChartGroup? groupAt(List<ChartGroup> groups, int timeMs) {
       right = middle;
     }
   }
-  if (left == 0) return null;
+  if (left == 0) return -1;
   final group = groups[left - 1];
-  return timeMs < group.endMs ? group : null;
+  return timeMs < group.endMs ? left - 1 : -1;
+}
+
+int firstGroupEndingAfter(List<ChartGroup> groups, int timeMs) {
+  var left = 0;
+  var right = groups.length;
+  while (left < right) {
+    final middle = (left + right) ~/ 2;
+    if (groups[middle].endMs <= timeMs) {
+      left = middle + 1;
+    } else {
+      right = middle;
+    }
+  }
+  return left;
 }

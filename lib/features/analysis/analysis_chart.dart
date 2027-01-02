@@ -47,14 +47,31 @@ class _AnalysisChartState extends State<AnalysisChart> {
     if (!identical(_cachedData, _data) ||
         _cachedResolution != resolution ||
         _cachedOpenTime != widget.openTimeMs) {
+      final prior = _cachedData;
+      final oldGroups = _cachedGroups;
+      final canUpdateLast =
+          prior != null &&
+          _data.closedBase != null &&
+          identical(prior.closedBase, _data.closedBase) &&
+          _cachedResolution == resolution &&
+          _cachedOpenTime == widget.openTimeMs &&
+          oldGroups != null &&
+          oldGroups.isNotEmpty;
+      final groups = canUpdateLast
+          ? [
+              ...oldGroups.take(oldGroups.length - 1),
+              ...aggregateChart(
+                _data,
+                resolution,
+                openTimeMs: widget.openTimeMs,
+                startIndex: oldGroups.last.firstIndex,
+              ),
+            ]
+          : aggregateChart(_data, resolution, openTimeMs: widget.openTimeMs);
       _cachedData = _data;
       _cachedResolution = resolution;
       _cachedOpenTime = widget.openTimeMs;
-      _cachedGroups = aggregateChart(
-        _data,
-        resolution,
-        openTimeMs: widget.openTimeMs,
-      );
+      _cachedGroups = groups;
     }
     return _cachedGroups!;
   }
@@ -94,7 +111,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
     final current = _selected ?? _data.candles.length - 1;
     final currentGroup = groupAt(groups, _data.candles[current].openTimeMs);
     if (currentGroup == null) return;
-    final groupIndex = groups.indexOf(currentGroup);
+    final groupIndex = groupIndexAt(groups, _data.candles[current].openTimeMs);
     final next = groupIndex + delta;
     if (next < 0 || next >= groups.length) return;
     final index = groups[next].lastIndex;
@@ -127,7 +144,10 @@ class _AnalysisChartState extends State<AnalysisChart> {
     );
     final groups = _groupsFor(resolution);
     final currentGroup = groupAt(groups, _data.candles[index].openTimeMs)!;
-    final currentGroupIndex = groups.indexOf(currentGroup);
+    final currentGroupIndex = groupIndexAt(
+      groups,
+      _data.candles[index].openTimeMs,
+    );
     final overlayLines = _overlay.lines;
     final panelLines = _panel.lines;
     return Column(

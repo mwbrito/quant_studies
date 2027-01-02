@@ -71,11 +71,10 @@ class _LiveAnalysisState extends State<LiveAnalysis>
               origin: DataOrigin.csv,
               importedAtUtc: DateTime.now().toUtc(),
             );
-            _closed = AnalysisData.fromCandles(
-              series,
-              history,
-              cutoffUtc: DateTime.now().toUtc(),
-            );
+            final cutoff = DateTime.now().toUtc();
+            _closed =
+                _closed?.appendClosedSegment(history, cutoffUtc: cutoff) ??
+                AnalysisData.fromCandles(series, history, cutoffUtc: cutoff);
           }
           setState(() {
             _open = open;

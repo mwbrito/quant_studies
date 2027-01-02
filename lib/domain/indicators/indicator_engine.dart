@@ -9,6 +9,52 @@ export 'indicator_values.dart';
 class IndicatorEngine {
   const IndicatorEngine();
 
+  /// Calculate the trend fields with the same segment, cutoff and seeds as calculate.
+  List<IndicatorPoint> calculateTrend(
+    List<Candle> candles, {
+    required CandleInterval interval,
+    required DateTime cutoffUtc,
+  }) {
+    final step = interval.duration.inMilliseconds;
+    final result = <IndicatorPoint>[];
+    final segment = <Candle>[];
+    int? previousOpen;
+    void flush() {
+      if (segment.isEmpty) return;
+      final closes = [for (final candle in segment) candle.close];
+      final fast = ema(closes, 20);
+      final slow = sma(closes, 50);
+      for (var i = 0; i < segment.length; i++) {
+        result.add(
+          IndicatorPoint(
+            openTimeMs: segment[i].openTimeMs,
+            ema20: fast[i],
+            sma50: slow[i],
+          ),
+        );
+      }
+      segment.clear();
+    }
+
+    for (final candle in candles) {
+      final open = candle.openTimeMs;
+      if (open % step != 0 || (previousOpen != null && open <= previousOpen)) {
+        throw ArgumentError('Candles must be aligned and strictly ordered.');
+      }
+      if (previousOpen != null && open - previousOpen != step) flush();
+      previousOpen = open;
+      if (open + step > cutoffUtc.millisecondsSinceEpoch) {
+        flush();
+        result.add(IndicatorPoint(openTimeMs: open));
+      } else {
+        _validate(candle, open + step);
+        segment.add(candle);
+      }
+    }
+    flush();
+    return List.unmodifiable(result);
+  }
+
   /// Calculates one chronological series from a single source.
   /// Candles outside the cutoff retain their index with unavailable values.
   List<IndicatorPoint> calculate(

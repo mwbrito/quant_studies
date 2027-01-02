@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,17 @@ import '../../domain/models/market_data.dart';
 import 'download_screen.dart';
 
 typedef PickedCsv = ({String name, Future<List<int>> Function() readBytes});
+
+CsvParseResult _parseCsvBytes(List<int> bytes, CandleInterval interval) =>
+    const CsvCandleParser().parse(
+      utf8.decode(bytes, allowMalformed: false),
+      interval: interval,
+    );
+
+Future<CsvParseResult> _parseCsvInIsolate(
+  List<int> bytes,
+  CandleInterval interval,
+) => Isolate.run(() => _parseCsvBytes(bytes, interval));
 
 Future<PickedCsv?> _pickLocalFile() async {
   final file = await FilePicker.pickFile(
@@ -95,11 +107,11 @@ class _DataScreenState extends State<DataScreen> {
       if (!mounted || file == null) return;
       final options = await _askImportMetadata();
       if (!mounted || options == null) return;
-      final csv = utf8.decode(await file.readBytes(), allowMalformed: false);
-      final parsed = const CsvCandleParser().parse(
-        csv,
-        interval: options.interval,
-      );
+      final bytes = await file.readBytes();
+      final interval = options.interval;
+      final parsed = bytes.length >= 65536
+          ? await _parseCsvInIsolate(bytes, interval)
+          : _parseCsvBytes(bytes, interval);
       final sourceId = 'csv:${file.name.trim().toLowerCase()}';
       final series = MarketSeries(
         key: SeriesKey(
