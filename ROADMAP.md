@@ -24,13 +24,15 @@ Não executar todos os módulos em uma única sessão. Cada etapa deve funcionar
 
 **M6 implementado e validado no emulador.** A revisão inclui localização PT-BR, navegação do gráfico por botões e teste das cinco telas com texto a 200%. A análise passou e os 31 testes foram aprovados. O build gerou `build/app/outputs/flutter-apk/app-debug.apk` após o reparo da API 36 do SDK. O APK foi instalado no emulador, que confirmou a importação nativa, a consulta e a persistência após reinício em modo avião. A inspeção do pacote não encontrou CSVs, bancos locais nem arquivos de chave. Ficam pendentes a validação em celular físico e a assinatura de release.
 
-**Aprimoramento após M6.** Nome Android alterado para Crypto Lab, ícone baseado na imagem fornecida e download sob demanda de arquivos diários Spot da Binance Vision. Os candles são gravados no SQLite. A avaliação sintética de SQLite e Parquet está descrita no README e pode ser repetida com `tools/storage_benchmark.py`.
+**Aprimoramento após M6.** Nome Android alterado para Crypto Lab, ícone baseado na imagem fornecida e download sob demanda de arquivos diários Spot da Binance Vision. Os candles são gravados no SQLite. A avaliação sintética de SQLite e Parquet está descrita na [referência histórica](REFERENCIA_HISTORICA.md) e pode ser repetida com `tools/storage_benchmark.py`.
 
 **Otimização do download.** Meses com pelo menos 16 dias selecionados usam arquivo mensal; os demais e o fallback de mensal ausente usam até quatro downloads diários simultâneos. A disponibilidade depende da publicação pela Binance Vision.
 
 **Análise intraday ao vivo.** A análise permite iniciar manualmente candles Spot de 1 minuto, com histórico recente da API e atualizações enquanto a tela está ativa. O candle em formação não entra nos indicadores. No emulador Android, foram observados a conexão, o candle em formação e o estado desconectado após desligar. A validação no celular físico, a medição de bateria e dados e a opção de rede não tarifada ficam pendentes.
 
 **Opções rápidas Spot.** Catálogo de até dez pares USDT ativos ordenados pelo volume negociado nas últimas 24 horas, atualizado em segundo plano a cada sete dias após sucesso e persistido no SQLite versão 3. Na ausência de conexão, preserva a lista e tenta na próxima abertura. Download e modo ao vivo validam o par na API pública; dados locais permanecem acessíveis offline.
+
+**Zoom adaptativo.** O gráfico permite mostrar todo o histórico e agrupa candles em 1h, 4h, dia, semana UTC iniciada na segunda-feira ou mês de calendário conforme o espaço disponível. O agrupamento é visual, sem persistência; períodos incompletos ficam indisponíveis, e grupos com candle em formação são provisórios. Os indicadores permanecem na série original. Não foram acrescentadas dependências.
 
 ## M0 detalhado
 

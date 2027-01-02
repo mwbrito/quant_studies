@@ -274,6 +274,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(painter().count, lessThan(beforePinch));
 
+      final allHistory = find.byTooltip('Ver todo o histórico');
+      await tester.ensureVisible(allHistory);
+      await tester.pumpAndSettle();
+      await tester.tap(allHistory);
+      await tester.pumpAndSettle();
+      expect(painter().start, 0);
+      expect(painter().count, 500);
+      expect(
+        find.textContaining('Dados: 4h · Candles exibidos:'),
+        findsOneWidget,
+      );
+      expect(painter().groups.length, lessThan(500));
+      expect(painter().data.series.key.interval, CandleInterval.fourHours);
+      await tester.ensureVisible(chart);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getTopLeft(chart) + const Offset(100, 50));
+      await tester.pumpAndSettle();
+      expect(painter().selected, isNotNull);
+
       final help = find.text('Como ler os indicadores');
       await tester.ensureVisible(help);
       await tester.pumpAndSettle();

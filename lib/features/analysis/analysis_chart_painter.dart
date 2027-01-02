@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'analysis_data.dart';
+import 'chart_aggregation.dart';
 import 'chart_indicators.dart';
 
 class AnalysisChartPainter extends CustomPainter {
@@ -14,6 +15,7 @@ class AnalysisChartPainter extends CustomPainter {
     required this.overlay,
     required this.panel,
     required this.scheme,
+    required this.groups,
     this.openTimeMs,
   });
 
@@ -31,6 +33,7 @@ class AnalysisChartPainter extends CustomPainter {
   final PriceOverlay overlay;
   final IndicatorPanel panel;
   final ColorScheme scheme;
+  final List<ChartGroup> groups;
   final int? openTimeMs;
 
   @override
@@ -52,11 +55,6 @@ class AnalysisChartPainter extends CustomPainter {
       oscillator.add(0);
     }
     for (var i = first; i < end; i++) {
-      final candle = data.candles[i];
-      price
-        ..add(candle.high)
-        ..add(candle.low);
-      maxVolume = math.max(maxVolume, candle.volumeBase);
       for (final line in overlayLines) {
         price.add(line.value(data.points[i]));
       }
@@ -66,6 +64,17 @@ class AnalysisChartPainter extends CustomPainter {
       if (panel == IndicatorPanel.macd) {
         oscillator.add(data.points[i].macd?.histogram);
       }
+    }
+    final windowStart = data.candles.first.openTimeMs + start * data.step;
+    final windowEnd = windowStart + count * data.step;
+    for (final group in groups) {
+      if (group.endMs <= windowStart || group.startMs >= windowEnd) continue;
+      final candle = group.candle;
+      if (candle == null) continue;
+      price
+        ..add(candle.high)
+        ..add(candle.low);
+      maxVolume = math.max(maxVolume, candle.volumeBase);
     }
 
     final grid = Paint()..color = scheme.outlineVariant;
@@ -112,7 +121,10 @@ class AnalysisChartPainter extends CustomPainter {
         width / timeLabels - 3,
       );
     }
-    if (first == end) {
+    if (first == end &&
+        !groups.any(
+          (group) => group.endMs > windowStart && group.startMs < windowEnd,
+        )) {
       _label(
         canvas,
         'Sem candles neste trecho',
@@ -125,12 +137,22 @@ class AnalysisChartPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, width, height));
-    final bodyWidth = slotWidth * 0.62;
-    for (var i = first; i < end; i++) {
-      final candle = data.candles[i];
-      final center = x(i);
+    for (final group in groups) {
+      if (group.endMs <= windowStart || group.startMs >= windowEnd) continue;
+      final left = (group.startMs - windowStart) / (count * data.step) * width;
+      final right = (group.endMs - windowStart) / (count * data.step) * width;
+      final center = (left + right) / 2;
+      final bodyWidth = (right - left) * 0.62;
+      final candle = group.candle;
+      if (candle == null) {
+        canvas.drawRect(
+          Rect.fromLTRB(left, 0, right, priceHeight + volumeHeight),
+          Paint()..color = scheme.outline.withValues(alpha: 0.15),
+        );
+        continue;
+      }
       ink.color = candle.close >= candle.open ? chartMint : chartRed;
-      if (candle.openTimeMs == openTimeMs) {
+      if (group.provisional) {
         ink.color = ink.color.withValues(alpha: 0.5);
       }
       canvas.drawLine(
@@ -162,6 +184,10 @@ class AnalysisChartPainter extends CustomPainter {
           ink,
         );
       }
+    }
+    final bodyWidth = slotWidth * 0.62;
+    for (var i = first; i < end; i++) {
+      final center = x(i);
       final histogram = data.points[i].macd?.histogram;
       if (panel == IndicatorPanel.macd && histogram != null) {
         final zero = panelY(0);
@@ -201,7 +227,9 @@ class AnalysisChartPainter extends CustomPainter {
         Offset(x(cursor), height),
         Paint()..color = scheme.onSurface.withValues(alpha: 0.75),
       );
-      final candle = data.candles[cursor];
+      final candle =
+          groupAt(groups, data.candles[cursor].openTimeMs)?.candle ??
+          data.candles[cursor];
       final tooltipWidth = math.min(180.0, math.max(1.0, width - 8));
       final left = x(cursor) > width / 2 ? 4.0 : width - tooltipWidth - 4;
       canvas.drawRRect(
@@ -324,6 +352,7 @@ class AnalysisChartPainter extends CustomPainter {
       overlay != oldDelegate.overlay ||
       panel != oldDelegate.panel ||
       scheme != oldDelegate.scheme ||
+      groups != oldDelegate.groups ||
       openTimeMs != oldDelegate.openTimeMs;
 }
 

@@ -7,6 +7,7 @@ import '../indicators/indicator_catalog.dart';
 import '../indicators/indicator_guide_screen.dart';
 import 'analysis_chart_painter.dart';
 import 'analysis_data.dart';
+import 'chart_aggregation.dart';
 import 'chart_indicators.dart';
 
 class AnalysisChart extends StatefulWidget {
@@ -28,7 +29,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
   AnalysisData get _data => widget.data;
   int get _slots => _data.slot(_data.candles.length - 1) + 1;
   int get _minimum => math.min(8, _slots);
-  int get _maximum => math.min(240, _slots);
+  int get _maximum => _slots;
   late int _count = math.min(48, _slots);
   late int _start = _slots - _count;
   int? _selected;
@@ -37,6 +38,26 @@ class _AnalysisChartState extends State<AnalysisChart> {
   var _gestureCount = 0;
   var _gestureAnchor = 0.0;
   var _gapSelected = false;
+  AnalysisData? _cachedData;
+  ChartResolution? _cachedResolution;
+  int? _cachedOpenTime;
+  List<ChartGroup>? _cachedGroups;
+
+  List<ChartGroup> _groupsFor(ChartResolution resolution) {
+    if (!identical(_cachedData, _data) ||
+        _cachedResolution != resolution ||
+        _cachedOpenTime != widget.openTimeMs) {
+      _cachedData = _data;
+      _cachedResolution = resolution;
+      _cachedOpenTime = widget.openTimeMs;
+      _cachedGroups = aggregateChart(
+        _data,
+        resolution,
+        openTimeMs: widget.openTimeMs,
+      );
+    }
+    return _cachedGroups!;
+  }
 
   @override
   void didUpdateWidget(covariant AnalysisChart oldWidget) {
@@ -69,9 +90,14 @@ class _AnalysisChartState extends State<AnalysisChart> {
     _move(_start + ((_count - count) / 2).round(), count);
   }
 
-  void _inspectAdjacent(int delta) {
+  void _inspectAdjacent(int delta, List<ChartGroup> groups) {
     final current = _selected ?? _data.candles.length - 1;
-    final index = current + delta;
+    final currentGroup = groupAt(groups, _data.candles[current].openTimeMs);
+    if (currentGroup == null) return;
+    final groupIndex = groups.indexOf(currentGroup);
+    final next = groupIndex + delta;
+    if (next < 0 || next >= groups.length) return;
+    final index = groups[next].lastIndex;
     final slot = _data.slot(index);
     if (slot < _start || slot >= _start + _count) {
       _move(slot - _count ~/ 2, _count);
@@ -83,8 +109,25 @@ class _AnalysisChartState extends State<AnalysisChart> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildChart(context, constraints.maxWidth),
+  );
+
+  Widget _buildChart(BuildContext context, double availableWidth) {
     final index = _selected ?? _data.candles.length - 1;
+    final width = math.max(
+      1.0,
+      availableWidth - 16 - AnalysisChartPainter.axisWidth,
+    );
+    final resolution = ChartResolution.choose(
+      _data.step,
+      _count * _data.step,
+      width,
+    );
+    final groups = _groupsFor(resolution);
+    final currentGroup = groupAt(groups, _data.candles[index].openTimeMs)!;
+    final currentGroupIndex = groups.indexOf(currentGroup);
     final overlayLines = _overlay.lines;
     final panelLines = _panel.lines;
     return Column(
@@ -100,6 +143,9 @@ class _AnalysisChartState extends State<AnalysisChart> {
                 onSelected: (_) => setState(() => _overlay = overlay),
               ),
           ],
+        ),
+        Text(
+          'Dados: ${_data.series.key.interval.label} · Candles exibidos: ${resolution == ChartResolution.original ? _data.series.key.interval.label : resolution.label} · Indicadores: ${_data.series.key.interval.label}',
         ),
         Wrap(
           spacing: 12,
@@ -149,12 +195,12 @@ class _AnalysisChartState extends State<AnalysisChart> {
                     final x = details.localPosition.dx;
                     if (x < 0 || x >= width) return;
                     final slot = _start + (x / width * _count).floor();
-                    final index = _data.lowerBound(slot);
+                    final time =
+                        _data.candles.first.openTimeMs + slot * _data.step;
+                    final group = groupAt(groups, time);
                     setState(() {
-                      _gapSelected =
-                          index >= _data.candles.length ||
-                          _data.slot(index) != slot;
-                      _selected = _gapSelected ? null : index;
+                      _gapSelected = group == null;
+                      _selected = group?.lastIndex;
                     });
                   },
                   onScaleStart: (details) {
@@ -187,6 +233,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
                       overlay: _overlay,
                       panel: _panel,
                       scheme: Theme.of(context).colorScheme,
+                      groups: groups,
                       openTimeMs: widget.openTimeMs,
                     ),
                   ),
@@ -227,6 +274,11 @@ class _AnalysisChartState extends State<AnalysisChart> {
               icon: const Icon(Icons.last_page),
               onPressed: () => _move(_slots - _count, _count),
             ),
+            IconButton(
+              tooltip: 'Ver todo o histórico',
+              icon: const Icon(Icons.fit_screen),
+              onPressed: () => _move(0, _slots),
+            ),
           ],
         ),
         Wrap(
@@ -236,13 +288,15 @@ class _AnalysisChartState extends State<AnalysisChart> {
             TextButton.icon(
               icon: const Icon(Icons.chevron_left),
               label: const Text('Candle anterior'),
-              onPressed: index > 0 ? () => _inspectAdjacent(-1) : null,
+              onPressed: currentGroupIndex > 0
+                  ? () => _inspectAdjacent(-1, groups)
+                  : null,
             ),
             TextButton.icon(
               icon: const Icon(Icons.chevron_right),
               label: const Text('Candle seguinte'),
-              onPressed: index < _data.candles.length - 1
-                  ? () => _inspectAdjacent(1)
+              onPressed: currentGroupIndex < groups.length - 1
+                  ? () => _inspectAdjacent(1, groups)
                   : null,
             ),
           ],
@@ -250,7 +304,7 @@ class _AnalysisChartState extends State<AnalysisChart> {
         if (_gapSelected)
           const Text('Nenhum candle neste horário.')
         else
-          _inspection(index, overlayLines, panelLines),
+          _inspection(currentGroup, overlayLines, panelLines),
         TextButton.icon(
           onPressed: _openGuide,
           icon: const Icon(Icons.info_outline),
@@ -290,12 +344,27 @@ class _AnalysisChartState extends State<AnalysisChart> {
   );
 
   Widget _inspection(
-    int index,
+    ChartGroup group,
     List<ChartLine> overlayLines,
     List<ChartLine> panelLines,
   ) {
-    final point = _data.points[index];
-    final candle = _data.candles[index];
+    final candle = group.candle;
+    if (candle == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'Período incompleto ou com lacunas · ${formatUtc(group.startMs)} – ${formatUtc(group.endMs)} · candle indisponível.',
+          ),
+        ),
+      );
+    }
+    final pointIndex = group.provisional
+        ? group.lastIndex - 1
+        : group.lastIndex;
+    final point = pointIndex >= group.firstIndex
+        ? _data.points[pointIndex]
+        : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -303,14 +372,22 @@ class _AnalysisChartState extends State<AnalysisChart> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${candle.openTimeMs == widget.openTimeMs
+              '${group.provisional
                   ? 'Candle em formação'
                   : _selected == null
                   ? 'Último candle'
                   : 'Candle selecionado'}'
               ' · ${formatUtc(candle.openTimeMs)}',
             ),
+            if (group.endMs - group.startMs > _data.step)
+              Text(
+                'Período até ${formatUtc(group.endMs)} · ${group.provisional ? 'provisório' : 'completo'}',
+              ),
             const SizedBox(height: 6),
+            if (point != null)
+              Text(
+                'Indicadores ${_data.series.key.interval.label} · ${formatUtc(point.openTimeMs)}',
+              ),
             Wrap(
               spacing: 12,
               runSpacing: 4,
@@ -329,12 +406,12 @@ class _AnalysisChartState extends State<AnalysisChart> {
               children: [
                 for (final line in [...overlayLines, ...panelLines])
                   Text(
-                    '${line.label == 'VWAP' && point.vwap?.approximate == true ? 'VWAP aprox.' : line.label} ${formatValue(line.value(point))}',
+                    '${line.label == 'VWAP' && point?.vwap?.approximate == true ? 'VWAP aprox.' : line.label} ${formatValue(point == null ? null : line.value(point))}',
                   ),
                 if (_panel == IndicatorPanel.macd)
-                  Text('Histograma ${formatValue(point.macd?.histogram)}'),
+                  Text('Histograma ${formatValue(point?.macd?.histogram)}'),
                 if (_panel == IndicatorPanel.atr)
-                  Text('ATR% ${formatValue(point.atr?.percent)}'),
+                  Text('ATR% ${formatValue(point?.atr?.percent)}'),
               ],
             ),
             const SizedBox(height: 4),
